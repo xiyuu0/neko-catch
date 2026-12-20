@@ -9,8 +9,25 @@
 #lobby.entering #hallPrefs{visibility:hidden}
 .hall-panel{background:linear-gradient(#12092500,#180d286e 29%,#1a112ee6 68%,#16112b)}
 #preferences{padding:22px clamp(16px,4vw,26px) 20px;overflow:auto;overscroll-behavior:contain}
-#preferences h2{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:20px}
+#preferences h2{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px}
 #preferences h2 svg{width:1em;color:#d03c6d}
+.creator{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px clamp(8px,3vw,16px);margin-bottom:12px;
+  border:1.5px solid #edbbbe;border-radius:20px;background:linear-gradient(110deg,#ffe3e6,#fff2e9);
+}
+.creator div{margin-right:auto;text-align:left}
+.creator span{display:flex;align-items:center;gap:5px;font-size:13px;color:#973255}
+.creator span svg{width:16px;color:#cf3d6b;transform:rotate(-14deg)}
+.creator b{display:block;font:700 16px/1.5 Arial,sans-serif;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+.creator a{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:48px;min-height:52px;
+  color:inherit;text-decoration:none;font:700 12px/1.2 Arial,sans-serif;padding:2px 3px;border-radius:10px;touch-action:manipulation;
+}
+.creator a svg{width:31px;height:31px;padding:4px;border-radius:9px;stroke-width:2;color:white;background:#221d26}
+.creator a .ig{background:radial-gradient(circle at 18% 105%,#ffda5b,#fa6730 30%,#dc1b70 55%,#8335c8 82%,#4c56cc)}
+.creator a:focus-visible{outline:3px solid #3478d9;outline-offset:1px}
+.creator a:hover{background:#fff9}
+.creator a:active{transform:translateY(1px)}
 #preferences fieldset{margin:0 0 13px;padding:11px 12px 12px;border-radius:20px;border:1.6px solid #d2acaa;background:#fff9f6}
 #preferences fieldset legend{font-size:15px;padding:0 10px}
 #preferences fieldset div{display:flex;background:#efdfdb;box-shadow:inset 0 1px 4px #68233530;border-radius:25px;padding:4px}
@@ -105,11 +122,16 @@ body[data-quality=eco] #evening{display:none}
 #haptics[hidden]{display:none}
 @media(max-width:365px){
   .sceneControls{grid-template-columns:1fr}
+  .creator{padding-inline:7px;gap:4px}
+  .creator b{font-size:15px}
 }
 #preferences{max-height:calc(100dvh - 30px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
-@media(max-height:680px){
+@media(max-height:920px){
   #preferences{padding:12px 16px}
   #preferences h2{margin-bottom:10px}
+  .creator{margin-bottom:7px}
   #preferences fieldset{margin:0 0 6px;padding:5px 9px 8px}
   #qualityHint,#cameraHint,#offlineInfo{margin-top:5px}
+  .preference{height:44px;margin-top:7px}
+  #saveInfo{margin:10px 0 4px}
 }
