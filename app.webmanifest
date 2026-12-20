@@ -1,0 +1,13 @@
+{
+  "name": "Neko Catch! 夜貓商店街",
+  "short_name": "Neko Catch!",
+  "lang": "zh-HK",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffdfb",
+  "theme_color": "#bd1f2a",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

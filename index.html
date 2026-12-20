@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta name="robots" content="noindex,nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#bd1f2a">
+  <title>Neko Catch! ｜ 夜貓商店街</title>
+  <meta name="description" content="行入夜貓商店街嘅夾公仔機舖，六部機慢慢揀。代幣喺取幣機免費任攞，手機同電腦都玩到。">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_HK">
+  <meta property="og:title" content="Neko Catch! ｜ 夜貓商店街">
+  <meta property="og:description" content="行入夜貓商店街嘅夾公仔機舖，六部機慢慢揀。代幣喺取幣機免費任攞，手機同電腦都玩到。">
+  <meta property="og:url" content="https://xiyuu0.github.io/neko-catch/">
+  <meta property="og:image" content="https://xiyuu0.github.io/neko-catch/arcade-share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="掛住燈籠嘅機舖，兩邊各有三部夾公仔機。">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./app.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Neko Catch!">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./hall.css">
+  <link rel="stylesheet" href="./studio.css">
+  <link rel="stylesheet" href="./arcade.css">
+  <script type="importmap">
+    {"imports":{"three":"./libs/three.module.min.js","three/addons/":"./libs/","@dimforge/rapier3d-compat":"./libs/rapier.js"}}
+  </script>
+</head>
+<body class="opening">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="gate" viewBox="0 0 28 28"><path d="M2 4Q14 7 26 4L24 7Q14 9 4 7Z M3.5 12H24.5M8 8 6.5 25M20 8 21.5 25M14 8V12M6 21H8M20 21H22"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M3 6h5m5 0h8M3 12h11m5 0h2M3 18h3m5 0h10"/><circle cx="10.5" cy="6" r="2.3"/><circle cx="16.5" cy="12" r="2.3"/><circle cx="8.5" cy="18" r="2.3"/></symbol>
+  <symbol id="replayIcon" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M11 9l5 3-5 3z" stroke-width="2.1"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5M3 15v5h6m6 0h6v-5"/></symbol>
+  <symbol id="playIcon" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+  <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+  <symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8M19 4q7 8 0 16"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M9 17V6l11-3v12M9 10l11-3"/><g fill="currentColor"><ellipse cx="6" cy="18" rx="3" ry="2.35"/><ellipse cx="17" cy="15" rx="3" ry="2.35"/></g></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" stroke-width="3.4"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+  <symbol id="paw" viewBox="0 0 32 32" stroke="none" fill="currentColor"><ellipse cx="5" cy="13" rx="3.4" ry="4.5" transform="rotate(-26 5 13)"/><ellipse cx="12" cy="7" rx="3.3" ry="4.6"/><ellipse cx="21" cy="7" rx="3.3" ry="4.6"/><ellipse cx="27" cy="13" rx="3.4" ry="4.5" transform="rotate(26 27 13)"/><path d="M5 24C6 20 12 14 16 14S27 21 27 25Q26 31 20 29Q16 27 12 29Q4 31 5 24"/></symbol>
+  <symbol id="change" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
+  <symbol id="arrow" viewBox="0 0 54 46"><path d="M6 14H25V5Q25 0 30 3L51 20Q54 23 51 26L30 43Q25 46 25 41V32H6Q2 32 2 28V18Q2 14 6 14Z"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v1.6"/></symbol>
+  <symbol id="zoom-in" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M7 10h6M10 7v6m5.3 2.3L21 21"/></symbol>
+  <symbol id="zoom-out" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M7 10h6m2.3 5.3L21 21"/></symbol>
+  <symbol id="rotate" viewBox="0 0 32 24"><path d="M23 5C37 9 30 19 16 19S-4 9 9 5M5 3l5 2-2 5M23 15l-2 4 4 3"/></symbol>
+  <symbol id="lightIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M20 4l-2 2M6 18l-2 2"/></symbol>
+</svg>
+<section id="lobby" aria-label="Neko Catch 日本遊戲中心" hidden>
+  <div id="aisle"></div>
+  <div class="hall-logo"><img src="logo.svg" id="logo" alt="Neko Catch!" draggable="false">
+    <button id="scenic"><svg><use href="#gate"/></svg><span>夜櫻參道</span><b>賞景</b></button>
+    <button id="hallLight" hidden><svg><use href="#lightIcon"/></svg><span>日間</span><svg><use href="#change"/></svg></button>
+  </div>
+  <button id="leaveScenic" hidden><svg><use href="#chevron"/></svg>返回機廳</button>
+  <button id="hallPrefs" aria-label="遊戲設定" title="遊戲設定"><svg><use href="#settings"/></svg></button>
+  <button id="hallSound" aria-label="全機聲音" aria-pressed="true"><svg><use href="#audio"/></svg></button>
+  <button id="toStreet" hidden aria-label="漫遊機廳" title="漫遊機廳"><svg><use href="#paw"/></svg>漫遊機廳</button>
+  <button id="prev" class="step" aria-label="上一部機"><svg><use href="#chevron"/></svg></button>
+  <button id="next" class="step" aria-label="下一部機"><svg><use href="#chevron"/></svg></button>
+  <div class="hall-panel">
+    <div id="pages" role="group" aria-label="選擇機台"></div>
+    <div class="caption" aria-live="polite">
+      <div class="name"><span id="number"></span><h1 id="title"></h1><span id="difficulty"></span></div>
+      <p id="tip"></p>
+    </div>
+    <div class="hallActions">
+      <button id="inspect" aria-pressed="false" aria-controls="aisle"><svg><use href="#rotate"/></svg><span>睇機台</span></button>
+      <button id="enter"><svg><use href="#paw"/></svg><span>開始挑戰</span><svg><use href="#chevron"/></svg></button>
+    </div>
+  </div>
+</section>
+<main class="machine" aria-label="日式雙桿夾公仔機">
+  <header>
+    <div class="tools">
+      <button id="sound" aria-label="全機聲音" aria-pressed="true" title="全機聲音"><svg><use href="#audio"/></svg></button>
+      <button id="help" aria-label="玩法" title="玩法">?</button>
+    </div>
+    <button id="back" title="返回遊戲中心"><svg><use href="#chevron"/></svg><span>遊戲中心</span><b id="station"></b></button>
+    <div class="tools secondary">
+      <button id="prefs" aria-label="遊戲設定" title="遊戲設定"><svg><use href="#settings"/></svg></button>
+      <button id="restart" title="重置" aria-label="重置"><svg><use href="#reset"/></svg><span>重置</span></button>
+    </div>
+    <div id="cinema" hidden>
+      <strong><svg><use href="#paw"/></svg><span id="shot"></span><small id="timecode" aria-hidden="true"></small></strong>
+      <button id="skip"><span>略過</span><svg><use href="#chevron"/></svg></button>
+    </div>
+  </header>
+  <div class="window">
+    <canvas id="game" aria-label="3D 雙桿夾公仔機，令公仔盒跌落兩桿之間就贏"></canvas>
+    <div class="hud">
+      <div class="counter"><svg><use href="#paw"/></svg>第 <b id="round">01</b> 鋪</div>
+      <button id="machineWallet" class="purse" aria-label="免費取幣"><span class="medal" aria-hidden="true"><svg><use href="#paw"/></svg></span><b>0</b><i aria-hidden="true">＋</i></button>
+      <div class="views" role="group" aria-label="視角">
+        <button id="front" aria-pressed="true">正面</button>
+        <button id="side" aria-pressed="false">側面</button>
+      </div>
+    </div>
+    <button id="choose" aria-label="更換公仔款式"><img alt=""><span>鯊魚貓</span><svg><use href="#change"/></svg></button>
+    <button id="previous" title="重播最後一鋪" hidden><svg><use href="#replayIcon"/></svg>重播</button>
+    <button id="zoom" aria-pressed="false" aria-label="放大盒位" title="放大盒位"><svg><use href="#zoom-in"/></svg></button>
+    <button id="detail" hidden aria-pressed="false" title="停格睇爪尖接觸盒身嘅位置"><svg aria-hidden="true"><use href="#zoom-in"/></svg><span>爪尖特寫</span></button>
+
+  </div>
+  <div class="deck">
+    <div class="readout"><i></i><span role="status" id="status">撳住第一個掣向右移</span><i></i></div>
+    <div id="transport" hidden>
+      <div class="tapeRow">
+        <button id="toggleTape" aria-label="暫停"><svg><use href="#pauseIcon"/></svg></button>
+        <div class="timeline">
+          <input type="range" id="scrub" min="0" max="1" value="0" step=".001" aria-label="重播時間">
+          <div id="marks" aria-hidden="true"></div>
+        </div>
+        <button id="speed" aria-label="重播速度">0.5×</button>
+      </div>
+      <div class="reviewRow">
+        <button id="reviewFront">正面</button><button id="reviewSide">側面</button>
+        <button id="moment" title="跳到下一個關鍵位並暫停">關鍵位<svg aria-hidden="true"><use href="#chevron"/></svg></button>
+        <button id="rewind" aria-label="由頭重播" title="由頭重播"><svg><use href="#replayIcon"/></svg></button>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="move" id="x" aria-label="第一步，撳住向右" disabled>
+        <span class="num">1</span>
+        <span class="key"><svg class="arrow"><use href="#arrow"/></svg><span>向右</span></span>
+      </button>
+      <div class="speaker">
+        <button id="coinSlot" type="button" disabled>
+          <span class="acceptor" aria-hidden="true">
+            <span class="medal"><svg><use href="#paw"/></svg></span>
+            <span class="slit"></span>
+          </span>
+          <span id="coinLabel">投 1 枚</span>
+        </button>
+        <button id="music" aria-label="祭典音樂" aria-pressed="true" title="祭典音樂"><svg><use href="#note"/></svg></button>
+      </div>
+      <button class="move" id="z" aria-label="第二步，撳住向入" disabled>
+        <span class="num">2</span>
+        <span class="key"><svg class="arrow"><use href="#arrow"/></svg><span>向入</span></span>
+      </button>
+    </div>
+  </div>
+</main>
+<div id="loading" role="status"><img src="logo.svg" alt="Neko Catch!"><svg><use href="#paw"/></svg><span>開機中…</span></div>
+<div id="saveNotice" role="alert" hidden>瀏覽器未能儲存進度，請保留呢個分頁。</div>
+<dialog id="preferences">
+  <h2><svg><use href="#settings"/></svg>遊戲設定<small>第 14 版</small></h2>
+  <fieldset id="quality">
+    <legend>畫面質素</legend>
+    <div role="group" aria-label="畫面質素">
+      <button data-mode="high">高畫質</button>
+      <button data-mode="balanced">平衡</button>
+      <button data-mode="eco">省電</button>
+    </div>
+    <p id="qualityHint"></p>
+  </fieldset>
+  <div class="sceneControls">
+    <fieldset id="fpsMode">
+      <legend>幀率上限</legend>
+      <div role="group" aria-label="幀率上限">
+        <button data-fps="60">60 FPS</button>
+        <button data-fps="30">30 FPS</button>
+      </div>
+    </fieldset>
+    <fieldset id="lightingMode">
+      <legend>機廳燈光</legend>
+      <div role="group" aria-label="機廳燈光">
+        <button data-lighting="day">日間</button>
+        <button data-lighting="dusk">黃昏</button>
+        <button data-lighting="night">夜晚</button>
+      </div>
+    </fieldset>
+  </div>
+  <fieldset id="cameraMode">
+    <legend>操作視角</legend>
+    <div role="group" aria-label="操作視角">
+      <button data-camera="auto">自動轉鏡</button>
+      <button data-camera="manual">手動轉鏡</button>
+    </div>
+    <p id="cameraHint"></p>
+  </fieldset>
+  <button id="ambience" class="preference" aria-label="環境聲" aria-pressed="true"><svg><use href="#audio"/></svg><span>環境聲</span><b>已開啟</b></button>
+  <button id="haptics" class="preference" aria-label="震動回饋" aria-pressed="true" hidden><svg><use href="#paw"/></svg><span>震動回饋</span><b>已開啟</b></button>
+  <button id="full" class="preference"><svg><use href="#expand"/></svg><span>全螢幕</span><b>開啟</b></button>
+  <button id="cache" class="preference"><svg><use href="#paw"/></svg><span>離線遊玩</span><b>準備</b></button>
+  <p id="offlineInfo" role="status"></p>
+  <p id="saveInfo"><i></i><span>進度自動儲存喺呢個瀏覽器</span></p>
+  <button id="closePrefs" class="action">完成</button>
+</dialog>
+<dialog id="instructions">
+  <span class="badge"><svg><use href="#paw"/></svg></span>
+  <h2>點樣夾？</h2>
+  <p><strong>每鋪投 1 枚代幣。</strong> 撳金幣去取幣機，揀數量或者自己輸入，免費任攞。返機台撳中間嘅「投 1 枚」就可以開始。投咗未玩，嗰部機會留住你嘅代幣。轉鏡、睇重播同返原機繼續都唔會再扣幣。</p>
+  <ol>
+    <li>撳住「向右」，放手鎖定左右位置。</li>
+    <li>撳住「向入」，放手即刻落爪。自動轉鏡會喺第一步之後轉到側面，落爪時轉返正面。</li>
+    <li>試吓勾住盒底一端，或者用單爪推盒角。盒身跌穿中間兩條主桿就贏！</li>
+  </ol>
+  <p>拖動畫面可以轉足一圈，上下拖可以調高低。用兩隻手指或滑鼠滾輪縮放。撳「正面」或「側面」可以回到固定角度。喺設定揀「手動轉鏡」，移爪同落爪時會保留你揀嘅角度。</p>
+  <p>每個方向只可移一次，轉鏡唔會解鎖。撳頂部「遊戲中心」可以轉機，每部機獨立保留盒位、鋪數同鎖定位置。進度會自動儲存喺呢個瀏覽器。「重置」只會重開目前機台。</p>
+  <p>左下角揀公仔，共 5 組 25 款。開局前可以換盒型，重量、尺寸同重心都會影響玩法。移過爪就鎖定盒型，直到重置。每部機嘅爪力固定，唔會按鋪數改變。</p>
+  <p>第 11 版起，前後各有一條較低嘅淺青色副桿。盒角搭喺副桿時，轉側面睇邊端翹起，用單爪逐次壓低嗰端，等盒身搭返銀色主桿。方身盒可以輪流推兩端，逐鋪橫轉。</p>
+  <p>第 12 版嘅弧形膠爪會受壓變形。爪尖頂住盒邊，可能會滑開。壓住盒面，盒身就比較容易沿住桿轉返平。重播出現「側傾」角度時，箭嘴前後係落爪前同停定後嘅盒面斜度，以桿架為準。</p>
+  <p>「重播」可以重睇最後一鋪。撳「關鍵位」逐個睇碰盒、受力同打滑。第 12 版仲可以撳「爪尖特寫」睇落爪位，喺盒角搭桿嘅關鍵位撳「支點特寫」睇盒點轉。拖動畫面可以轉鏡，撳「全景」睇返成個盒。重置或出獎後再玩會清除目前一局嘅重播。</p>
+  <p>中間嘅音符掣可以開關祭典音樂《燈下小路》，左上角喇叭控制全機聲音同震動。</p>
+  <button class="action" data-dismiss>知道喇</button>
+</dialog>
+<dialog id="prizes">
+  <h2 id="prizeTitle">揀款公仔</h2>
+  <div id="series" lang="ja"></div>
+  <div class="showcase"></div>
+  <div id="groups" role="group" aria-label="公仔系列"></div>
+  <div id="options" role="group" aria-label="公仔款式"></div>
+  <div class="package-row">
+    <label for="boxType">景品盒</label>
+    <select id="boxType" aria-describedby="boxNote"></select>
+  </div>
+  <p id="boxNote"></p>
+  <button class="action" data-dismiss>揀好喇</button>
+</dialog>
+<dialog id="win">
+  <div class="celebrate" aria-hidden="true"></div>
+  <h2>夾到喇！</h2>
+  <div class="showcase"></div>
+  <p></p>
+  <div class="win-actions">
+    <button class="action" id="watch"><svg><use href="#reset"/></svg>重睇慢鏡</button>
+    <button class="action" id="again">再玩一次</button>
+  </div>
+  <button id="winBack">返回遊戲中心</button>
+</dialog>
+<div id="turntable">
+  <canvas id="figure" aria-label="左右拖動旋轉公仔" tabindex="0"></canvas>
+  <div class="figure-tools">
+    <span><svg><use href="#rotate"/></svg>拖動旋轉 · 雙撳放大</span>
+    <button id="readPrint" aria-haspopup="dialog" aria-controls="boxPrint">睇盒背</button>
+  </div>
+</div>
+<dialog id="boxPrint" aria-label="景品盒背面">
+  <form method="dialog"><button autofocus>返回</button></form>
+</dialog>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

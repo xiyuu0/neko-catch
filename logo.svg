@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -4 411 100" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="berry" x2="0%" y2="100%"><stop stop-color="#ffb6c5"/><stop offset=".55" stop-color="#ff839e"/><stop offset="1" stop-color="#ff678e"/></linearGradient>
+<linearGradient id="mint" x2="0%" y2="100%"><stop stop-color="#9affec"/><stop offset=".55" stop-color="#60e1dc"/><stop offset="1" stop-color="#41bdda"/></linearGradient>
+<path id="a" d="M98 65V25L126 64V22 M144 49L166 45C164 26 138 30 141 52Q144 70 164 59 M181 20V63 M201 34L182 49L202 62 M237 48C237 27 212 29 212 48C212 69 237 68 237 48"/>
+<path id="b" d="M284 26C259 7 243 68 274 64Q281 63 285 58 M316 36V63 M315 43C309 26 291 35 292 50C292 70 313 68 316 51 M331 24V55Q331 66 342 61 M324 37H341 M370 37C351 25 342 65 362 63Q367 63 371 59 M384 20V62 M384 46Q399 20 403 42V62 M422 19L418 47 M417 62V63"/>
+<g id="words"><use href="#a"/><use href="#b"/></g>
+</defs>
+<g transform="translate(3 5) scale(.91 1) skewX(-4)" stroke="#553443">
+<use href="#words" stroke-width="29" stroke="#fffdf6" transform="translate(0 2)"/>
+<use href="#words" transform="translate(0 3)" stroke-width="21"/>
+<use href="#words" stroke-width="20"/>
+<use href="#a" stroke-width="12" stroke="url(#berry)"/><use href="#b" stroke-width="12" stroke="url(#mint)"/>
+</g>
+<g transform="translate(0 2) rotate(-8 42 45)" stroke="#51383c" stroke-width="4">
+<path d="M10 44Q5 17 12 14Q18 10 32 25Q41 23 50 25Q67 10 72 16Q76 18 72 44C87 83 -5 83 10 44Z" fill="#fff9ef"/>
+<path d="M13 34Q10 12 24 29Z M58 29Q72 14 68 34Z" fill="#ffa7a8" stroke="none"/>
+<path d="M33 27L35 33M41 26L41 35M49 27L47 33" stroke="#ffb052" stroke-width="5"/>
+<path d="M28 46v2m27-2v2" stroke-width="6"/>
+<path d="M35 54q3 6 6 0q4 6 7 0" stroke-width="2.8"/>
+<path d="M18 53h4m39 0h4" stroke-width="5.5" stroke="#ff98a5"/>
+<path d="M6 47l8 3m-10 8 11-1m53-7 9-3m-9 11 10 1" stroke-width="3"/>
+<path d="M14 65Q15 57 26 61Q34 64 30 71Q27 76 18 73Q12 71 14 65M52 67Q51 60 62 60Q72 60 71 68Q70 75 60 75Q52 75 52 67" fill="#fff9ef"/>
+</g>
+<path d="M80 4Q82 14 89 15Q80 17 79 25Q77 17 70 15Q79 13 80 4Z" fill="#ffda52" stroke="#51383c" stroke-width="2.8"/>
+</svg>
