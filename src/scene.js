@@ -59,13 +59,18 @@ export async function createScene(canvas,invalidate) {
   let activeBox=null,selected=-1
   const finish=paperFinish()
   const packs=prizes.map(()=>finish.map(map=>new T.MeshStandardMaterial({
-    roughness:1,roughnessMap:map,bumpMap:map,bumpScale:.0024,metalness:.54,metalnessMap:map
+    roughness:1,roughnessMap:map,bumpMap:map,bumpScale:.0032,metalness:.54,metalnessMap:map
   })))
   const shade=contactShading(packs.flat())
   const box=new T.Mesh(new RoundedBoxGeometry(w,h,d,3,carton.radius),packs[0])
   box.castShadow=box.receiveShadow=true
+  const rackBase=new T.Quaternion(),pitch=new T.Quaternion()
+  const along=new T.Vector3(),up=new T.Vector3()
   function setup(layout,theme,profile){
     configure(layout,theme)
+    rackBase.copy(bridge.quaternion)
+    along.set(1,0,0).applyQuaternion(rackBase)
+    up.set(0,1,0).applyQuaternion(rackBase)
     edge.color.set(theme.color).lerp(new T.Color(0xe8f7ff),.81)
     // Changing cabinets can move the supports even with an identical box.
     oldState=''
@@ -94,7 +99,9 @@ export async function createScene(canvas,invalidate) {
     steel.backPrint.value=back.map
     steel.endPrint.value=end.map
   }
-  const place=makeClaw(scene,kit)
+  const mechanism=new T.Group()
+  scene.add(mechanism)
+  const place=makeClaw(mechanism,kit,true)
   const camera=new T.PerspectiveCamera(27,1,.1,65)
   const sway={x:0,y:0,z:0}
   const swayRight=suspension(),swayIn=suspension()
@@ -148,6 +155,8 @@ export async function createScene(canvas,invalidate) {
       previousView=view
     }
     const delivery=film?.delivery
+    const comparison=film?.comparison
+    mechanism.visible=!comparison
     showBay(delivery,still,film?.elapsed)
     illuminate(g,still,lighting.current)
     celebrate(delivery,film?.elapsed,still,mode)
@@ -164,18 +173,36 @@ export async function createScene(canvas,invalidate) {
     sway.x=swayRight(+movingX,suspended?dt:0)+(recorded?g.sway?.x??0:0)
     sway.z=swayIn(+movingZ,suspended?dt:0)+(recorded?g.sway?.z??0:0)
     sway.y=reduced.matches ? 0 : g.heave
+    sway.flex=still||delivery?null:g.flex
     const body=delivery?.box||g.box
     box.position.copy(body.translation())
     box.quaternion.copy(body.rotation())
+    // Independent bearing displacement gives the supported carton the
+    // same heave and pitch as its two contact points. Leave free flight
+    // in the world frame, and never integrate a second time on playback.
+    bridge.quaternion.copy(rackBase)
+    bridge.position.set(0,0,0)
+    const flex=sway.flex
+    if(flex&&(flex.front||flex.rear)){
+      const angle=(flex.rear-flex.front)/(2*bridge.userData.offset)
+      bridge.position.copy(up).multiplyScalar(.5*(flex.front+flex.rear))
+      bridge.quaternion.premultiply(pitch.setFromAxisAngle(along,angle))
+      if(flex.ride){
+        pitch.setFromAxisAngle(along,angle*flex.ride)
+        box.position.applyQuaternion(pitch).addScaledVector(bridge.position,flex.ride)
+        box.quaternion.premultiply(pitch)
+      }
+    }
+    bridge.updateMatrix()
     box.updateMatrixWorld()
     steel.boxInverse.value.copy(box.matrixWorld).invert()
-    steel.pads.value.forEach((p,i)=>p.copy(g.pads[i].translation()))
+    steel.pads.value.forEach((p,i)=>comparison?p.set(0,20,0):p.copy(g.pads[i].translation()))
     const m=box.matrixWorld.elements
     const boxTop=box.position.y+.5*(w*Math.abs(m[1])+h*Math.abs(m[5])+d*Math.abs(m[9]))
     const {x:bx,y:by,z:bz}=box.position
     shadow(box,steel.halfSize.value,delivery)
-    shade(g,bridge)
-    place(g,stretch,sway,boxTop)
+    shade(g,bridge,!!comparison)
+    if(mechanism.visible)place(g,stretch,sway,boxTop)
 
     const zoomHeight=Math.max(4.25,4.54/camera.aspect)
     let framing=lerp(viewHeight,zoomHeight,close)*(1+.06*Math.sin(view*Math.PI))/extra
@@ -189,10 +216,14 @@ export async function createScene(canvas,invalidate) {
     framing*=1+.07*back
     let arc=pose.yaw
     let angle=lerp(tilt,.29,view)+close*degToRad(10)+Math.sin(view*Math.PI)*.09+pose.tilt
-    const focus=pose.follow && !film && !still ? closeup(g.state,g.ticks*STEP,g.elapsed??0) : 0
+    const lesson=film?.lesson&&!film.detail&&!comparison
+    const focus=still?0:lesson&&film.guided?
+      closeup(g.state,g.ticks*STEP,film.elapsed-film.lesson.at(-1).time):
+      pose.follow&&!film?closeup(g.state,g.ticks*STEP,g.elapsed??0):0
     const push=track(focus,dt,still || film?.kind==='replay' || ['ready','aim','right','in'].includes(g.state))
+    const frameX=g.pullOriginX??bx
     if(push>0){
-      const gripX=clamp(g.x*.24+bx*.54,-1.54,1.54)
+      const gripX=clamp(g.x*.24+frameX*.54,-1.54,1.54)
       panX+=gripX*push
       panZ+=clamp(bz*.45,-.65,.65)*push
       y=lerp(y,1.27+.12*view,push)
@@ -200,17 +231,25 @@ export async function createScene(canvas,invalidate) {
       distance*=1-.068*push
       angle+=.032*push
     }
-    if(film?.kind==='replay') {
+    if(film?.kind==='replay'&&!lesson) {
       // The second angle keeps both contact points legible, even if the
       // winning grab was played from the side or in a magnified view.
-      panX=clamp(bx*.78+g.x*.12,-1.74,1.74)
+      panX=clamp(frameX*.78+g.x*.12,-1.74,1.74)
       panZ=clamp(bz*.68,-.86,.86)
       y=1.11+.48*Math.min(.2,by-.48)
       angle=.52+pose.tilt-.17*view
       arc=pose.yaw
       distance=18
       framing=Math.max(5.15,4.9/camera.aspect)/pose.scale
-      if(film.detail?.pivot){
+      if(comparison){
+        const {center,span}=comparison
+        panX=center.x
+        panZ=center.z
+        y=center.y+.08
+        angle=.62+pose.tilt-.21*view
+        distance=21
+        framing=Math.max(span,span/camera.aspect)/pose.scale
+      }else if(film.detail?.pivot){
         const p=film.detail.pivot
         panX=p.x
         panZ=p.z
@@ -219,13 +258,15 @@ export async function createScene(canvas,invalidate) {
         distance=13
         framing=Math.max(2.16,2.12/camera.aspect)/pose.scale
       }else if(film.detail){
-        const p=g.pads[film.detail.hand].translation()
+        const hand=film.detail.hand
+        const fixed=film.shot.lid?.hand===hand
+        const p=fixed?film.shot.lid.center:g.pads[hand].translation()
         panX=p.x
         panZ=p.z
         y=p.y+.09
         angle=.115+pose.tilt
         distance=11
-        framing=Math.max(1.18,1.16/camera.aspect)/pose.scale
+        framing=(fixed?Math.max(1.32,1.4/camera.aspect):Math.max(1.18,1.16/camera.aspect))/pose.scale
       }
     } else {
       // Ease into the tracking shot while the box is already passing
@@ -255,7 +296,7 @@ export async function createScene(canvas,invalidate) {
     rightWall.visible=camera.position.x<sideLimit
     leftWall.visible=camera.position.x>-sideLimit
     rear.visible=camera.position.z>-distance*.19
-    cutaway(film?.detail,arc,delivery)
+    cutaway(film?.detail||comparison,arc,delivery)
     camera.lookAt(panX,y,panZ)
     camera.fov=radToDeg(2*Math.atan(framing/(distance*2)))
     camera.updateProjectionMatrix()
@@ -270,5 +311,8 @@ export async function createScene(canvas,invalidate) {
       (!movingX && Math.abs(sway.x)>.01) || (!movingZ && Math.abs(sway.z)>.01)))
   }
   resize()
-  return {draw,resize,quality,lighting,sampleFrame:budget.frame,get mode(){return mode},toys,mural,row,select,setup,renderer,kit,packs,gardens,environment:scene.environment}
+  function facing(rotation){
+    return camera.quaternion.clone().invert().multiply(new T.Quaternion().copy(rotation)).normalize()
+  }
+  return {draw,resize,quality,lighting,facing,sampleFrame:budget.frame,get mode(){return mode},toys,mural,row,select,setup,renderer,kit,packs,gardens,environment:scene.environment}
 }

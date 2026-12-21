@@ -18,7 +18,8 @@ export class Hoist {
     const speed=g.pads[side].linvel().y
     // As long as the load is moving up, let it pivot on the rail normally.
     // A stationary shoe after opening needs a little slack and extra travel.
-    const stalled=g.span>=1.02&&gap>.136&&speed<.11
+    const opening=g.spread??1.03
+    const stalled=g.span>=opening-.01&&gap>.136&&speed<.11
     this.stuck=stalled?this.stuck+dt:Math.max(0,this.stuck-2*dt)
     if(!this.release&&this.stuck>.084){
       this.stuck=0
@@ -36,7 +37,8 @@ export class Hoist {
       // If the shoe still catches the same edge at normal full opening,
       // use the remaining outward travel. At the carriage limit this
       // leaves clearance between the outside of the wrist and the glass.
-      const spread=this.trips===1 ? .185 : g.compliant&&this.trips>=3 ? .435 : .30
+      const clearance=Math.min(.435,1.465-opening)
+      const spread=this.trips===1 ? .185 : g.compliant&&this.trips>=3 ? clearance : .30
       this.extra=this.startSpan+(spread-this.startSpan)*smooth(Math.min(1,t/.19))
       if(t>=.385)this.release=0
       else this.release+=dt

@@ -51,11 +51,11 @@ export function makeHall(scene,slots,controls) {
       tip.textContent=options.length>1?current:current+' · '+slot.game.carton.name
       options.forEach((target,index)=>{
         const swap=document.createElement('button')
-        swap.id=['swapDifficulty','swapOlder','swapOldest','swapHistory'][index]
+        swap.id=['swapDifficulty','swapOlder','swapOldest','swapHistory'][index]??'swapProfile'+index
         swap.className='swap-profile'
         const latest=slot.legacy&&index===0
         const version=latest?slot.layout.generation:target.version
-        swap.textContent=latest?(target?.version===version?'返 ':'試 ')+version+' 版':profileName(version)
+        swap.textContent=latest?(target?.version===version?'返 ':'試 ')+profileName(version):profileName(version)
         swap.setAttribute('aria-label','切換到'+profileName(version)+'，保留目前進度')
         swap.title='分開儲存，保留盒位同重播'
         swap.onclick=()=>{

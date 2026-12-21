@@ -19,6 +19,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="manifest" href="./app.webmanifest">
+  <link rel="preload" as="image" href="./art/toys.webp">
+  <link rel="preload" as="image" href="./art/arcade.jpg">
+  <link rel="preload" as="fetch" href="./models/carriage.glb" crossorigin>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Neko Catch!">
   <link rel="stylesheet" href="./style.css">
@@ -28,6 +31,8 @@
   <script type="importmap">
     {"imports":{"three":"./libs/three.module.min.js","three/addons/":"./libs/","@dimforge/rapier3d-compat":"./libs/rapier.js"}}
   </script>
+  <link rel="modulepreload" href="./libs/rapier.js">
+  <link rel="modulepreload" href="./libs/three.module.min.js">
 </head>
 <body class="opening">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -96,15 +101,22 @@
     <div class="hud">
       <div class="counter"><svg><use href="#paw"/></svg>第 <b id="round">01</b> 鋪</div>
       <button id="machineWallet" class="purse" aria-label="免費取幣"><span class="medal" aria-hidden="true"><svg><use href="#paw"/></svg></span><b>0</b><i aria-hidden="true">＋</i></button>
+      <button id="formal" hidden>正式挑戰<svg aria-hidden="true"><use href="#chevron"/></svg></button>
       <div class="views" role="group" aria-label="視角">
         <button id="front" aria-pressed="true">正面</button>
         <button id="side" aria-pressed="false">側面</button>
       </div>
     </div>
     <button id="choose" aria-label="更換公仔款式"><img alt=""><span>鯊魚貓</span><svg><use href="#change"/></svg></button>
-    <button id="previous" title="重播最後一鋪" hidden><svg><use href="#replayIcon"/></svg>重播</button>
+    <button id="previous" title="重播最後一鋪" hidden><svg><use href="#replayIcon"/></svg><span>重播</span></button>
     <button id="zoom" aria-pressed="false" aria-label="放大盒位" title="放大盒位"><svg><use href="#zoom-in"/></svg></button>
     <button id="detail" hidden aria-pressed="false" title="停格睇爪尖接觸盒身嘅位置"><svg aria-hidden="true"><use href="#zoom-in"/></svg><span>爪尖特寫</span></button>
+    <button id="compare" hidden aria-expanded="false" aria-controls="compareViews" title="用同一角度比較落爪前後嘅盒位">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M15 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M12 2v20"/></svg><span>前後對比</span>
+    </button>
+    <div id="compareViews" role="group" aria-label="比較盒位" hidden>
+      <button id="beforeGrab" aria-pressed="true">落爪前</button><button id="afterGrab" aria-pressed="false">停定後</button>
+    </div>
 
   </div>
   <div class="deck">
@@ -130,6 +142,7 @@
         <span class="key"><svg class="arrow"><use href="#arrow"/></svg><span>向右</span></span>
       </button>
       <div class="speaker">
+        <button id="watchLesson" hidden><svg aria-hidden="true"><use href="#playIcon"/></svg>睇示範</button>
         <button id="coinSlot" type="button" disabled>
           <span class="acceptor" aria-hidden="true">
             <span class="medal"><svg><use href="#paw"/></svg></span>
@@ -149,7 +162,7 @@
 <div id="loading" role="status"><img src="logo.svg" alt="Neko Catch!"><svg><use href="#paw"/></svg><span>開機中…</span></div>
 <div id="saveNotice" role="alert" hidden>瀏覽器未能儲存進度，請保留呢個分頁。</div>
 <dialog id="preferences">
-  <h2 tabindex="-1" autofocus><svg><use href="#settings"/></svg>遊戲設定<small>第 14 版</small></h2>
+  <h2 tabindex="-1" autofocus><svg><use href="#settings"/></svg>遊戲設定<small>V15.1</small></h2>
   <nav class="creator" aria-label="遊戲作者">
     <div>
       <span><svg aria-hidden="true"><use href="#paw"/></svg>遊戲作者</span>
@@ -169,6 +182,13 @@
       Threads
     </a>
   </nav>
+  <fieldset id="language">
+    <legend>介面語言</legend>
+    <div role="group" aria-label="介面語言">
+      <button data-language="hk" lang="zh-HK">香港廣東話</button>
+      <button data-language="tw" lang="zh-TW">繁體中文</button>
+    </div>
+  </fieldset>
   <fieldset id="quality">
     <legend>畫面質素</legend>
     <div role="group" aria-label="畫面質素">
@@ -211,21 +231,43 @@
   <p id="saveInfo"><i></i><span>進度自動儲存喺呢個瀏覽器</span></p>
   <button id="closePrefs" class="action">完成</button>
 </dialog>
+<dialog id="welcome" class="lessonSheet" aria-labelledby="welcomeTitle">
+  <img alt="" id="guideToy" width="80" height="80">
+  <h2 id="welcomeTitle">兩步就落爪</h2>
+  <p id="welcomeNote"></p>
+  <div class="guideSteps">
+    <div><b>1</b><strong>撳住向右</strong><small>放手鎖定左右位置</small></div>
+    <div><b>2</b><strong>撳住向入</strong><small>放手即刻落爪</small></div>
+  </div>
+  <button class="action" id="showLesson"><svg aria-hidden="true"><use href="#playIcon"/></svg>睇操作示範</button>
+  <button class="plainButton" id="skipLesson" autofocus>跳過，自己試</button>
+</dialog>
+<dialog id="confirmReset" class="lessonSheet" aria-labelledby="resetTitle" aria-describedby="resetNote">
+  <span class="badge"><svg aria-hidden="true"><use href="#reset"/></svg></span>
+  <h2 id="resetTitle">由第一鋪再玩？</h2>
+  <p id="resetNote"></p>
+  <button class="action" id="keepPosition" autofocus>保留盒位</button>
+  <button class="plainButton" id="confirmRestart">確認重置</button>
+</dialog>
 <dialog id="instructions">
   <span class="badge"><svg><use href="#paw"/></svg></span>
   <h2>點樣夾？</h2>
-  <p><strong>每鋪投 1 枚代幣。</strong> 撳金幣去取幣機，揀數量或者自己輸入，免費任攞。返機台撳中間嘅「投 1 枚」就可以開始。投咗未玩，嗰部機會留住你嘅代幣。轉鏡、睇重播同返原機繼續都唔會再扣幣。</p>
+  <button id="helpLesson" class="action"><svg aria-hidden="true"><use href="#playIcon"/></svg>睇操作示範</button>
+  <p id="paidHelp"><strong>每鋪投 1 枚代幣。</strong> 撳金幣去取幣機，揀數量或者自己輸入，免費任攞。返機台撳中間嘅「投 1 枚」就可以開始。投咗未玩，嗰部機會留住你嘅代幣。轉鏡、睇重播同返原機繼續都唔會再扣幣。</p>
+  <p id="freeHelp" hidden>快速試玩用 02 號闊距雙桿機，唔扣代幣，進度同正式挑戰分開。撳「正式挑戰」就可以返去玩原本嗰局。</p>
+  <p id="practiceBoxHelp" hidden>試玩固定用光面盒，左下角可以換公仔。撳頂部「快速試玩」返機廳，或者撳「重置」由第一鋪再玩。</p>
   <ol>
     <li>撳住「向右」，放手鎖定左右位置。</li>
     <li>撳住「向入」，放手即刻落爪。自動轉鏡會喺第一步之後轉到側面，落爪時轉返正面。</li>
     <li>試吓勾住盒底一端，或者用單爪推盒角。盒身跌穿中間兩條主桿就贏！</li>
   </ol>
   <p>拖動畫面可以轉足一圈，上下拖可以調高低。用兩隻手指或滑鼠滾輪縮放。撳「正面」或「側面」可以回到固定角度。喺設定揀「手動轉鏡」，移爪同落爪時會保留你揀嘅角度。</p>
-  <p>每個方向只可移一次，轉鏡唔會解鎖。撳頂部「遊戲中心」可以轉機，每部機獨立保留盒位、鋪數同鎖定位置。進度會自動儲存喺呢個瀏覽器。「重置」只會重開目前機台。</p>
-  <p>左下角揀公仔，共 5 組 25 款。開局前可以換盒型，重量、尺寸同重心都會影響玩法。移過爪就鎖定盒型，直到重置。每部機嘅爪力固定，唔會按鋪數改變。</p>
-  <p>第 11 版起，前後各有一條較低嘅淺青色副桿。盒角搭喺副桿時，轉側面睇邊端翹起，用單爪逐次壓低嗰端，等盒身搭返銀色主桿。方身盒可以輪流推兩端，逐鋪橫轉。</p>
-  <p>第 12 版嘅弧形膠爪會受壓變形。爪尖頂住盒邊，可能會滑開。壓住盒面，盒身就比較容易沿住桿轉返平。重播出現「側傾」角度時，箭嘴前後係落爪前同停定後嘅盒面斜度，以桿架為準。</p>
-  <p>「重播」可以重睇最後一鋪。撳「關鍵位」逐個睇碰盒、受力同打滑。第 12 版仲可以撳「爪尖特寫」睇落爪位，喺盒角搭桿嘅關鍵位撳「支點特寫」睇盒點轉。拖動畫面可以轉鏡，撳「全景」睇返成個盒。重置或出獎後再玩會清除目前一局嘅重播。</p>
+  <p id="stationHelp">每個方向只可移一次，轉鏡唔會解鎖。撳頂部「遊戲中心」可以轉機，每部機獨立保留盒位、鋪數同鎖定位置。進度會自動儲存喺呢個瀏覽器。「重置」只會重開目前機台。</p>
+  <p id="cartonHelp">左下角揀公仔，共 5 組 25 款。開局前可以換盒型，重量、尺寸同重心都會影響玩法。移過爪就鎖定盒型，直到重置。每部機嘅爪力固定，唔會按鋪數改變。</p>
+  <p><strong>左右拉盒</strong>　用左爪壓盒面向右拉，右爪就向左拉。偏夾盒角可以借桿轉動，交替推兩端令盒身打橫。</p>
+  <p><strong>卡橋救盒</strong>　盒角搭喺淺青色副桿時，轉側面睇邊端翹起，試吓逐次壓低嗰端，等盒身搭返銀色主桿。</p>
+  <p><strong>慢鏡重播</strong>　撳「關鍵位」逐格睇碰盒、受力同打滑。用「爪尖特寫」睇接觸位，或者「支點特寫」睇盒角點樣沿桿轉。重置會清除目前一局嘅重播。</p>
+  <p><strong>前後對比</strong>　撳「落爪前」同「停定後」比較盒位。出獎嗰鋪可以睇埋跌過雙桿嘅一刻。撳「返慢鏡」會返到頭先嗰格。</p>
   <p>中間嘅音符掣可以開關祭典音樂《燈下小路》，左上角喇叭控制全機聲音同震動。</p>
   <button class="action" data-dismiss>知道喇</button>
 </dialog>

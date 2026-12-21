@@ -51,17 +51,18 @@ function lighting(group) {
     bulbs.setMatrixAt(2*i+Number(side===1),pose.matrix)
   }
   const amber=new T.Color(0xff8c44), cream=new T.Color(0xffed9b), tint=new T.Color()
-  return (t,age,still)=>{
+  return (t,age,still,strike)=>{
     const lit=age<0 ? 0 : still ? 1 : smoothstep(age,0,.18)
     wash.visible=lit>0
-    wash.material.opacity=lit*(still ? .6 : .55+.37*pulse((age-.22)*3))
+    wash.material.opacity=lit*(still ? .6 : .49+.31*pulse((age-.22)*3)+.19*strike)
     for(let i=0;i<23;i++) {
       // The first wave travels along the slope. Only real tray contact
       // launches the second wave outwards through the PRIZE OUT marquee.
       const wave=still ? 0 : i<10 ? pulse((i-10*t)/2.25) :
         lit*(pulse((i-10-age*15)/2.46)+.65*pulse((i-10-(age-.75)*15)/2.46))
       const base=i<10 ? .13 : .025+lit*.23
-      tint.copy(amber).lerp(cream,wave).multiplyScalar(base+wave*.84)
+      const bumper=i>=17?strike:0
+      tint.copy(amber).lerp(cream,Math.min(1,wave+.7*bumper)).multiplyScalar(base+wave*.84+bumper*.65)
       bulbs.setColorAt(i*2,tint)
       bulbs.setColorAt(i*2+1,tint)
     }
@@ -126,7 +127,13 @@ export function finale(scene,lamp) {
     group.visible=true
     const age=delivery.trayAt==null ? -1 : elapsed-delivery.trayAt/.78
     const quiet=still || mode==='eco'
-    glow(elapsed,age,quiet)
+    // The landing and bumper are separate contacts. One soft pulse per
+    // impact, scaled by transferred momentum. No flash in reduced motion.
+    const stopAge=delivery.stopAt==null?-1:elapsed-delivery.stopAt/.78
+    const strike=quiet?0:Math.max(
+      Math.min(1,delivery.trayImpulse/5)*pulse((age-.1)*8),
+      Math.min(1,delivery.stopImpulse/3)*pulse((stopAge-.07)*9))
+    glow(elapsed,age,quiet,strike)
     if(lamp.visible) {
       // Follow the camera down, then light the carton from the hatch lip.
       const pan=quiet ? 1 : smoothstep(elapsed,.03,.34)
@@ -134,7 +141,7 @@ export function finale(scene,lamp) {
       lamp.position.z=lerp(home.z,5.31,pan)
       lamp.color.copy(home.color).lerp(peach,pan)
       const boost=age<0 ? 0 : quiet ? 3.1 : smoothstep(age,0,.14)*(3+2.8*pulse((age-.25)*3))
-      lamp.intensity=lerp(home.power,1.1+boost,pan)
+      lamp.intensity=lerp(home.power,1.1+boost+2.2*strike,pan)
     }
     effects.visible=!quiet && age>=0 && age<2.05
     if(!effects.visible)return

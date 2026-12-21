@@ -164,13 +164,13 @@ function prizeFlap(bay) {
     block(flap,chrome,s*3.091,-1.295,0,.036,2.54,.065,.017)
   }
   batch(flap)
-  return (age,still)=>{
+  return (age,still,shock=0)=>{
     if(age<0)flap.rotation.x=0
     else if(still)flap.rotation.x=-1.12
     else {
       // A damped step response with zero initial speed and a rubber stop.
       const t=Math.max(0,age-.09)
-      flap.rotation.x=-1.12*(1-Math.exp(-6.3*t)*(Math.cos(9*t)+.7*Math.sin(9*t)))
+      flap.rotation.x=-1.12*(1-Math.exp(-6.3*t)*(Math.cos(9*t)+.7*Math.sin(9*t)))+shock
     }
   }
 }
@@ -232,7 +232,10 @@ function receivingBay(scene,door,floor) {
     trim.color.set(theme.color)
     panel.color.copy(base)
     const docked=flight.trayAt!==null
-    openFlap(docked?(elapsed??flight.time/.78)-flight.trayAt/.78:-1,still)
+    const time=elapsed??flight.time/.78
+    const dt=flight.stopAt==null?0:Math.max(0,time-flight.stopAt/.78)
+    const shock=.046*Math.min(1,flight.stopImpulse/3)*Math.sin(32*dt)*Math.exp(-9*dt)
+    openFlap(docked?time-flight.trayAt/.78:-1,still,shock)
     const phase=(flight.time-(docked?flight.trayAt:0))*7
     leds.forEach((lamp,i)=>{
       const fade=still ? .71 : .48+.46*Math.cos((phase-i)*PI*.5)
@@ -720,7 +723,7 @@ function stiffeners(root,upper){
   root.add(casting(upper?'truss':'blade',parts))
 }
 
-export function makeClaw(scene,kit) {
+export function makeClaw(scene,kit,full=scene.isScene) {
   const head=add(scene,new T.Group())
   const rig=new Linkage(!!kit)
   const cable=rod(scene,chrome,0,0,0,.116,1)
@@ -757,18 +760,18 @@ export function makeClaw(scene,kit) {
       original.push(o)
       finger.cushion=o.morphTargetInfluences
     })
-    if(scene.isScene)finger.reshape=flexibleShoe(scene,finger.foot,s,original)
+    if(full)finger.reshape=flexibleShoe(scene,finger.foot,s,original)
     // Aisle copies share immutable geometry. Morph weights belong to each
     // mesh instance, so posing a replay cannot bend a claw in another cabinet.
     for(const [root,bow] of [[upper,-s*.003],[blade,s*.004]])root.traverse(o=>{
       if(!o.isMesh)return
-      if(scene.isScene) {
+      if(full) {
         o.geometry=springGeometry(o.geometry,o===root?0:o.position.y,bow,o.userData.compressionSpring)
         o.updateMorphTargets()
       }
       if(o.morphTargetInfluences)finger.springs.push(o.morphTargetInfluences)
     })
-    if(kit&&scene.isScene){
+    if(kit&&full){
       stiffeners(upper,true)
       stiffeners(blade,false)
     }

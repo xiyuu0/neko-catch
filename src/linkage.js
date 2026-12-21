@@ -86,15 +86,16 @@ export class Linkage {
     const tension=clamp(game.drive?.tension??0,0,1)
     const heave=clamp(sway.y??0,-1,1)
     const swing=.049*(1-.55*tension)
-    const dx=-swing*sway.x,dz=swing*sway.z
+    const flex=sway.flex
+    const dx=-swing*sway.x+(flex?.sway??0),dz=swing*sway.z
     // Follow the signed reaction. An upward push from the rail and a
     // suspended load on that same side tip the pod in opposite directions.
-    const lean=game.drive?.lean??0
+    const lean=(game.drive?.lean??0)+(flex?.lean??0)
     rotation.setFromEuler(this.tilt.set(-dz*.75,0,dx*.75+lean))
     const bearing=limited(game.y-(game.drive?.give??0),low.shoe.y+.085)
     // When the shoe slips under a box, the elbows open a little further
     // before the lower bearing could sink through its lid.
-    const housing=bearing+shoulderHeight+extension+.024*heave
+    const housing=bearing+shoulderHeight+extension+.024*heave+(flex?.heave??0)
     head.set(x+dx,-limited(-housing,-boxTop-.59),z+dz)
 
     for(const f of fingers){

@@ -6,11 +6,15 @@ import { ArcadeSound, motorLoad } from './sound.js'
 import { pressLabel } from './pad.js'
 import { showcase } from './display.js'
 import { journal } from './session.js'
+import { practice, station03 } from './practice.js'
+import { practiceUI } from './practice-ui.js'
+import { playGuide } from './guide.js'
+import { languageUI } from './language.js'
 import { cinema } from './cinema.js'
 import { saveError, setupPreferences } from './settings.js'
 import { preloadDetail } from './plush.js'
 
-import { bridges, profileName } from './bridges.js'
+import { arcadeBridges, profileName } from './bridges.js'
 import { themes } from './themes.js'
 import { observe } from './orbit.js'
 import { makeHall } from './hall.js'
@@ -40,14 +44,16 @@ let dirty=true, last=0, delta=0, frame=0
 let ambientTimer=0,clock=0,previous=0
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const cabinet=document.querySelector('.machine')
-const db=journal(saveError)
-const book=visitorBook(saveError)
+const trial=new URLSearchParams(location.search).get('trial')==='03'?practice(saveError):null
+const db=trial?.preferences??journal(saveError)
+const practiceDB=journal(saveError,undefined,'neko-catch.warmup.')
+const book=trial?null:visitorBook(saveError)
 const settings=db.preferences()
 const shouldDraw=frameGate()
-let hall,orbit,slots,station=settings.station,movies
-let unbox=false,followGrab=false
-const session=()=>slots[station]
-const save=()=>db.save(session())
+let hall,orbit,slots,station=trial?station03:settings.station,movies,coach
+let unbox=false,followGrab=false,quick=false,quickSlot,guide
+const session=()=>quick?quickSlot:slots[station]
+const save=()=>trial?trial.save():(quick?practiceDB:db).save(session())
 function refreshReview(){
   $('previous').hidden=!(session().canReplay && ['ready','aim'].includes(machine.state))
 }
@@ -81,20 +87,31 @@ function checkLimit() {
 
 // The standalone walk sketch has no service counter.
 function syncDeck(){
+  if(coach)return coach.sync()
+  if(quick){
+    const ready=machine.state==='ready'
+    $('watchLesson').disabled=$('formal').disabled=!ready||!!movies.film
+    if(ready){
+      $('status').textContent='免費練習 · 撳住 ① 向右'
+      $('x').disabled=false
+    }
+    return
+  }
   if(hall.refill)deckTokens(book,station,machine.state)
 }
-function exitMovie(){
+function exitMovie(facing){
   last=previous=0
   $('status').textContent=messages[machine.state]
   syncDeck()
   if(machine.state==='won'){
     sound.cue('prize')
-    display.show($('win'),choice,{unbox,profile:machine.carton})
+    display.show($('win'),choice,{unbox,profile:machine.carton,facing})
     unbox=false
   }
 }
 
 function update(state, silent=false) {
+  guide?.clear()
   cabinet.dataset.phase=state
   if(settings.camera==='auto'){
     if(state==='aim')setView(true)
@@ -102,6 +119,7 @@ function update(state, silent=false) {
     if(state==='down')followGrab=!zoom
   }
   $('status').textContent=messages[state]
+  if(!trial)$('restart').disabled=!['ready','aim'].includes(state)
   roundDisplay($('round'),machine.round)
   for(const [i,id] of ['x','z'].entries()) {
     const btn=$(id)
@@ -118,10 +136,11 @@ function update(state, silent=false) {
   refreshReview()
   $('choose').disabled=!['ready','aim'].includes(state)
   if(state==='won') {
-    book.win(choice)
+    if(!trial&&!quick)book.win(choice)
     unbox=true
     vibrate([25,60,45])
-    $('win').querySelector('p').textContent='用咗 '+machine.round+' 鋪，成功帶走'+prizes[choice].name+'！'
+    $('win').querySelector('p').textContent=(quick||trial?'練習成功 · 第 '+machine.round+' 鋪 · '+prizes[choice].name:
+      '用咗 '+machine.round+' 鋪，成功帶走'+prizes[choice].name+'！')
     if(settings.quality!=='eco')preloadDetail(choice)
     movies.deliver()
   }
@@ -147,7 +166,10 @@ function advance(now) {
   last=now
   while (delta>=STEP && !stopped()) {
     session().step()
-    if(stopped())refreshReview()
+    if(stopped()){
+      refreshReview()
+      if(machine.state==='ready')(coach??guide)?.result()
+    }
     if(stopped() || session().last.steps%60===0)save()
     delta-=STEP
     dirty=true
@@ -226,7 +248,7 @@ function press(axis, id, event) {
   if(hall.active || movies.film || active || document.querySelector('dialog[open]'))return false
   // Gate the input itself, including keyboard and captured pointer events.
   // An existing horizontal lock already owns its vertical move.
-  if(axis==='x'&&hall.refill){
+  if(axis==='x'&&hall.refill&&!quick){
     book.reload()
     if(!book.paid(station)){syncDeck();return false}
   }
@@ -248,11 +270,11 @@ function release(id,event) {
   const locked=session().release(axis)
   vibrate(axis==='x'?10:16)
   save()
-  if(locked&&axis==='x'&&hall.refill)book.start(station)
+  if(locked&&axis==='x'&&hall.refill&&!quick)book.start(station)
   delta=0
 }
 function canUseWallet(){
-  return !hall.active&&!active&&!movies.film&&!document.querySelector('dialog[open]')&&
+  return !quick&&!hall.active&&!active&&!movies.film&&!document.querySelector('dialog[open]')&&
     (machine.state==='ready'||machine.state==='aim')
 }
 function dispenser(){
@@ -272,6 +294,7 @@ function insertCoin(event){
   book.reload()
   if(!book.coins&&!book.paid(station))return dispenser()
   if(!book.insert(station))return
+  guide?.clear()
   sound.unlock()
   sound.cue('insert')
   vibrate([8,55,14])
@@ -344,8 +367,16 @@ function select(i) {
 function boxUI(){
   const slot=session()
   const box=$('boxType')
-  box.disabled=!slot.canChangeBox
+  box.disabled=!!trial||quick||!slot.canChangeBox
   box.value=slot.game.boxIndex
+  if(quick){
+    $('boxNote').textContent='02 號快速試玩 · 光面盒 · 換公仔會保留盒位'
+    return
+  }
+  if(trial){
+    $('boxNote').textContent='試玩固定用扁平盒，換公仔會保留盒位'
+    return
+  }
   $('boxNote').textContent=profileName(slot.game.bridge.generation)+' · '+(slot.legacy?
     '返機廳可切換'+profileName(slot.layout.generation)+'，保留舊局':slot.canChangeBox?slot.game.carton.note:'已鎖盒型，換公仔會保留盒位')
 }
@@ -360,6 +391,7 @@ function switchDifficulty(i,index){
 }
 function back() {
   if(movies.film||active||hall.active)return
+  guide?.clear()
   session().view={pose:orbit.sample(performance.now()),side,zoom}
   save()
   sound.motor(null)
@@ -368,13 +400,24 @@ function back() {
   hall.open(station)
 }
 
-function play(i) {
+function play(i,warmup=false) {
   sound.environment('play')
   followGrab=false
   station=i
-  const slot=slots[i]
+  quick=warmup===true&&!trial&&i===1
+  if(quick&&!quickSlot)quickSlot=connectMachine(practiceDB.load(arcadeBridges[1],1))
+  if(!trial){
+    $('machineWallet').hidden=$('coinSlot').hidden=quick||!hall.refill
+    $('watchLesson').hidden=$('formal').hidden=!quick
+    $('paidHelp').hidden=$('stationHelp').hidden=$('cartonHelp').hidden=quick
+    $('freeHelp').hidden=$('practiceBoxHelp').hidden=!quick
+    $('back').querySelector('span').textContent=quick?'快速試玩':'遊戲中心'
+    cabinet.toggleAttribute('data-warmup',quick)
+    if(quick)delete cabinet.dataset.credit
+  }
+  const slot=session()
   machine=slot.game
-  settings.station=station
+  if(!quick)settings.station=station
   db.configure(settings)
   const theme=themes[i]
   cabinet.style.setProperty('--accent',theme.color)
@@ -391,6 +434,11 @@ function play(i) {
   select(slot.choice)
   update(machine.state,true)
   scene.draw(machine,orbit.sample(performance.now()),clock,movies.film)
+  if(guide&&!settings.introSeen&&machine.state==='ready'&&!slot.turns.length){
+    settings.introSeen=true
+    db.configure(settings)
+    guide.welcome(pictures[slot.choice])
+  }
   last=previous=0
   invalidate()
 }
@@ -407,7 +455,7 @@ function connect() {
       $('front').setAttribute('aria-pressed',false)
     }
   })
-  movies=cinema({scene,orbit,sound,session,invalidate,exit:exitMovie})
+  movies=cinema({scene,orbit,sound,session,invalidate,exit:exitMovie,vibrate})
   scene.lighting.set(settings.lighting)
   setupPreferences({
     settings,
@@ -441,9 +489,15 @@ function connect() {
   $('back').onclick=back
   $('machineWallet').hidden=$('coinSlot').hidden=!hall.refill
   $('machineWallet').onclick=dispenser
+  $('formal').onclick=()=>{
+    if(!quick||movies.film||active||machine.state!=='ready')return
+    save()
+    sound.cue('select')
+    play(1)
+  }
   $('coinSlot').onclick=insertCoin
   window.addEventListener('storage',event=>{
-    if((event.key===counterKey||event.key===null)&&book.reload()){
+    if(book&&(event.key===counterKey||event.key===null)&&book.reload()){
       if(hall.active)hall.refreshWallet?.()
       else if(!movies.film)syncDeck()
     }
@@ -540,11 +594,13 @@ function connect() {
     sound.cue('select')
   }
   reduced.addEventListener('change',invalidate)
-  $('restart').onclick=reset
+  if(!trial)guide=playGuide({session,movies,quick:()=>quick,sync:syncDeck,reset,invalidate})
   $('previous').onclick=()=>{
     if(active||movies.film||!stopped()||!session().canReplay)return
+    const contact=cabinet.hasAttribute('data-result')
+    guide?.clear()
     previous=0
-    movies.review()
+    movies.review(false,null,contact)
   }
   $('watch').onclick=()=>{
     $('win').close()
@@ -563,7 +619,10 @@ function connect() {
         boxUI()
         display.show($(panel),choice)
       }
-      else $(panel).showModal()
+      else{
+        if(!trial)$('helpLesson').disabled=!['ready','aim'].includes(machine.state)
+        $(panel).showModal()
+      }
       last=0
     }
     $(panel).querySelector('[data-dismiss]').onclick=()=>$(panel).close()
@@ -607,10 +666,7 @@ function connect() {
   new ResizeObserver(()=>{scene.resize();invalidate()}).observe($('game'))
 }
 
-try {
-  await initPhysics()
-  slots=bridges.map((bridge,i)=>{
-    const slot=db.load(bridge,i)
+function connectMachine(slot){
     const game=slot.game
     game.onPhase=update
     let vibrationAt=-Infinity
@@ -625,21 +681,52 @@ try {
       const ms=name==='contact'?7+Math.round(force*12):
         name==='metal'?6+Math.round(force*4):name==='rail' && data.impulse>.68?11:
         name==='skid'?7:name==='release'?5:name==='clutch'?8:0
-      if(ms){vibrate(ms);vibrationAt=at}
+      if(ms){
+        const land=name==='rail'&&data.impulse>1.2
+        vibrate(land?[Math.min(21,Math.round(9+data.impulse*3)),34,5]:ms)
+        vibrationAt=at
+      }
     }
     game.onContact=(_,data)=>feedback('contact',data)
     game.onRail=game.onMechanism=feedback
     return slot
-  })
+}
+
+try {
+  // Overlap the physics runtime, model textures and sign decoding. The
+  // gallery can finish a thumbnail before the hall is ready to draw it.
+  const [renderScene]=await Promise.all([
+    createScene($('game'),()=>{if(hall)invalidate()}),initPhysics(),$('logo').decode()
+  ])
+  scene=renderScene
+  if(trial){
+    slots=[]
+    slots[station03]=connectMachine(trial.open())
+  }else slots=arcadeBridges.map((bridge,i)=>connectMachine(db.load(bridge,i)))
   machine=session().game
-  scene=await createScene($('game'),invalidate)
   pictures=scene.toys.thumbs
   display=showcase(scene.toys,scene.packs,name=>sound.cue(name),settings)
-  await $('logo').decode()
-  hall=makeHall(scene,slots,{book,invalidate,play,switchDifficulty,cue:name=>sound.cue(name),environment:place=>sound.environment(place)})
+  hall=trial?{active:false,open:()=>location.assign('./')}:
+    makeHall(scene,slots,{book,invalidate,play,switchDifficulty,cue:name=>sound.cue(name),environment:place=>sound.environment(place)})
   connect()
   document.body.classList.remove('opening')
-  hall.open(station)
+  if(trial){
+    coach=practiceUI({trial,session,movies,invalidate,reset,
+      change(slot){
+        if(!slot)return
+        slots[station03]=connectMachine(slot)
+        sound.cue('view')
+        play(station03)
+      }
+    })
+    scene.resize()
+    play(station03)
+  }else hall.open(station)
+  languageUI(settings.language,value=>{
+    settings.language=value
+    db.configure(settings)
+    invalidate()
+  })
   $('loading').hidden=true
 } catch(err) {
   console.error(err)

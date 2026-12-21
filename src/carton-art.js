@@ -285,6 +285,38 @@ function folds(c,i,mask) {
   c.restore()
 }
 
+// The same short exposed fibres appear in the ink, relief and varnish
+// channels. Keep the print and lettering intact, with wear along the scores.
+function scoredEdges(c,i,mask){
+  const [w,h]=panels[i].size
+  let seed=2837+i*119
+  const next=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
+  for(let side=0;side<4;side++){
+    c.save()
+    c.translate(side===1||side===2?w:0,side>=2?h:0)
+    c.rotate(side*Math.PI/2)
+    const length=side%2?h:w
+    const sheen=c.createLinearGradient(0,0,0,13)
+    const colors=mask?['#57bb00','#a26c00','#915800','#539100','#87950000']:
+      ['#3118293d','#fff4d254','#ffffff13','#46232f21','#46232f00']
+    for(const [j,t] of [0,.22,.50,.72,1].entries())sheen.addColorStop(t,colors[j])
+    c.fillStyle=sheen
+    c.fillRect(0,0,length,13)
+    for(let k=0;k<length/33;k++){
+      const x=next()*length,y=2+next()*8
+      const size=1+next()**2*12
+      c.lineWidth=.45+next()*1.5
+      c.strokeStyle=mask?'#68c100':'#fff0ca84'
+      c.beginPath()
+      c.moveTo(x,y)
+      c.lineTo(x+size*.7,y-.6)
+      c.lineTo(x+size,y+.45)
+      c.stroke()
+    }
+    c.restore()
+  }
+}
+
 function tape(c,top,mask) {
   c.save()
   c.translate(256,top?896:0)
@@ -344,6 +376,7 @@ function finish(c,i,palette,index) {
     }
     c.restore()
   }
+  if(mask||c.canvas.width>=w*.5)scoredEdges(c,i,mask)
   folds(c,i,mask)
   if(i!==0)tape(c,i===1,mask)
   const texture = new CanvasTexture(c.canvas)

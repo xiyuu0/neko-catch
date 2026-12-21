@@ -8,20 +8,24 @@ function resting(frame,inverse,bridge,box){
   const q=frame.orientation.clone().premultiply(inverse).normalize()
   const long=new Vector3(0,0,1).applyQuaternion(q)
   const top=new Vector3(0,1,0).applyQuaternion(q)
-  const wedged=(frame.rods&3)===3 && Math.abs(long.y)>.23 && p.y<box.h/2+.06
+  // A rolled carton can hang diagonally in the gap with both ends at
+  // almost exactly the same height. Pitch alone misses that support.
+  const crosswise=bridge.generation>=15&&Math.abs(long.x)>.94&&Math.abs(top.y)<.94&&p.y<box.h*.35
+  const wedged=(frame.rods&3)===3 && (Math.abs(long.y)>.23||crosswise) && p.y<box.h/2+.06
   const outside=!!(frame.rods&3) && Math.abs(p.z)>bridge.offset
   // On a level bottom face, the length supported at the far corner is
   // the overhang divided by the product of the two horizontal direction cosines.
   const along=Math.abs(long.z),across=Math.abs(long.x)
   const overhang=(along*box.d+across*box.w)/2-Math.abs(p.z)-bridge.offset
-  const corner=(frame.rods&3)===3 && Math.abs(top.y)>.999 && overhang>=0 &&
-    overhang<.3*box.w*along*across
+  const limit=.3*box.w*along*across
+  const corner=(frame.rods&3)===3 && Math.abs(top.y)>.999 && overhang>=0 && overhang<limit
+  const support=overhang+2*Math.abs(p.z)<limit?'兩條主桿':p.z>0?'後主桿':'前主桿'
   const single=!!frame.cushions&&[1,2].includes(frame.rods&3)
   // A carton can twist around its long axis without pitching its ends
   // very far. Read the printed lid's true angle against the tilted rack.
   const sideways=!!frame.cushions&&Math.abs(new Vector3(1,0,0).applyQuaternion(q).y)>.6
   const tilt=Math.round(Math.acos(Math.min(1,Math.max(-1,top.y)))*180/Math.PI)
-  return {p,long,top,wedged,corner,outside,single,sideways,tilt,both:(frame.rods&3)===3,outer:frame.rods&12}
+  return {p,long,top,wedged,corner,support,outside,single,sideways,tilt,both:(frame.rods&3)===3,outer:frame.rods&12}
 }
 
 function outcome(first,last,box){
@@ -34,8 +38,8 @@ function outcome(first,last,box){
     return action+' · '+change+last.tilt+'°'
   }
   if(last.wedged)return '卡橋 · 盒身斜咗'
-  if(last.corner)return '掛角 · 盒角搭住主桿'
-  if(last.both && !first.both && (first.outer||first.outside||first.single||Math.abs(first.long.y)>.035)){
+  if(last.corner)return '掛角 · '+last.support+'只剩盒角支撐'
+  if(last.both && (first.wedged||first.outside||first.outer||first.single||!first.both&&Math.abs(first.long.y)>.035)){
     return '救盒 · 搭返兩條主桿'
   }
   if(first.top.dot(last.top)<.4)return '翻盒 · 轉咗一面'
@@ -56,6 +60,43 @@ function outcome(first,last,box){
   if(recovery>.025 && first.top.y>.5 && last.top.y>.5)return '盒身回平咗 '+Math.round(recovery*180/Math.PI)+'°'
   if(first.p.distanceTo(last.p)<.02)return '盒位變化好細'
   return '盒身停定'
+}
+
+// Compare the resting poses in the rack frame. The two axes use their
+// respective carton dimensions, so tiny lateral slip cannot mask a large
+// forward shift. A long pivot is measured at the ends, not the centre.
+export function practiceResult(frames,signals,bridge,box){
+  if(!frames.length)return ''
+  if(frames.at(-1).state==='won')return '成功出獎！'
+  if(!signals.some(e=>e.name==='contact'))return '夾空 · 冇碰到盒'
+  const inverse=new Quaternion().setFromEuler(new Euler(bridge.rx,0,bridge.rz)).invert()
+  const first=resting(frames[0],inverse,bridge,box)
+  const last=resting(frames.at(-1),inverse,bridge,box)
+  const normal=outcome(first,last,box)
+  if(last.outer||last.wedged||last.outside||last.sideways||last.corner||first.outer||
+     normal.startsWith('救盒')||normal.startsWith('翻盒'))return normal
+  const a=first.long,b=last.long,dx=last.p.x-first.p.x,dz=last.p.z-first.p.z
+  const across=Math.abs(dx)/box.w,along=Math.abs(dz)/box.d
+  const travel=Math.max(across,along)
+  const yaw=Math.abs(Math.atan2(a.z*b.x-a.x*b.z,a.z*b.z+a.x*b.x))
+  const swingX=(b.x-a.x)*box.d/2,swingZ=(b.z-a.z)*box.d/2
+  const swing=Math.hypot(swingX/box.w,swingZ/box.d)
+  if(Math.abs(a.y)<.5&&Math.abs(b.y)<.5&&yaw>.06&&swing*1.75>=travel){
+    const front=dx+swingX*Math.sign(a.z),rear=dx-swingX*Math.sign(a.z)
+    const near=Math.abs(front)>Math.abs(rear)
+    const deg=Math.round(yaw*180/Math.PI)+'°'
+    if(Math.abs(a.z)<.25||Math.abs(swingX)<.03)return '盒身轉咗 '+deg
+    const one=Math.hypot(dx+swingX,dz+swingZ),other=Math.hypot(dx-swingX,dz-swingZ)
+    if(Math.max(one,other)>1.75*Math.min(one,other)){
+      return '甩尾 · '+(near?'前端':'後端')+((near?front:rear)<0?'向左':'向右')+'轉咗 '+deg
+    }
+    return (near?'前端':'後端')+((near?front:rear)<0?'向左':'向右')+' · 轉咗 '+deg
+  }
+  if(travel>.015){
+    const direction=along>across?(dz>0?'前移':'後移'):(dx<0?'左移':'右移')
+    return direction+'約 '+Math.round(travel*100)+(along>across?'% 盒長':'% 盒闊')
+  }
+  return normal
 }
 
 const side=i=>i===0?'左爪':'右爪'
@@ -97,6 +138,20 @@ function rollingPoint(frames,step){
     if(turn>angle){angle=turn;best=i}
   }
   return best
+}
+
+// Select the last downward crossing, including on a sloping rack. A
+// successful grab can dip, catch and rise again before finally slipping.
+export function passageFrame(frames,bridge){
+  const up=new Vector3(0,1,0).applyEuler(new Euler(bridge.rx,0,bridge.rz))
+  let i=frames.length-1
+  while(i>0&&frames[i].position.dot(up)<0)i--
+  if(i===0&&frames[i].position.dot(up)<0){
+    // A deeply wedged carton may have started below the centre line.
+    const supported=frames.findLastIndex(f=>f.rods)
+    return supported>0?supported:frames.length-1
+  }
+  return i
 }
 
 // Keep only separated, inspectable instants. No prediction or targeting
@@ -152,9 +207,8 @@ export function moments(frames,signals,bridge,box,step){
   // Protect the outcome and the first catch when the box pivots over a
   // lower bar close to its apex. The peak is a less informative stop there.
   if(end.state==='won'){
-    let i=frames.length-1
-    const local=new Vector3()
-    while(i>0 && local.copy(frames[i].position).applyQuaternion(inverse).y<0)i--
+    const i=passageFrame(frames,bridge)
+    const local=frames[i].position.clone().applyQuaternion(inverse)
     const middle=Math.abs(local.z)<bridge.offset
     const label=first.wedged||first.outer||first.outside?'救盒出獎':Math.abs(last.long.x)>.85?'橫轉出獎':'穿過雙桿'
     add(i,middle?label:'跌入取物槽')
@@ -178,5 +232,12 @@ export function moments(frames,signals,bridge,box,step){
     }
   }
   if(peak>=0)add(peak,'盒身升到最高')
+  // Mark the first unloaded frame of a sustained press, not a bounce
+  // within it. Keep the press, release and final result independently seekable.
+  const hand=frames.find(f=>f.lidSide!=null)?.lidSide
+  if(hand!=null&&pressing.some(p=>p.hand===hand)){
+    const last=frames.findLastIndex(f=>f.touching&(1<<hand))
+    if(last>0&&last+1<frames.length)add(last+1,side(hand)+'鬆開',hand,'release')
+  }
   return points.sort((a,b)=>a.time-b.time)
 }

@@ -233,7 +233,7 @@ export function showcase(gallery, packs, cue, settings) {
       draw()
     }
   })
-  function show(panel,index,{unbox=false,profile}={}) {
+  function show(panel,index,{unbox=false,profile,facing}={}) {
     skip(false)
     stage.hidden=false
     panel.querySelector('.showcase').append(stage)
@@ -265,14 +265,17 @@ export function showcase(gallery, packs, cue, settings) {
     upgrade(index)
     if(unbox&&packs&&!reduced.matches&&mode!=='eco') {
       carton??=unboxing(scene,packs)
-      animation=carton(index,model,profile)
+      camera.lookAt(0,.463,0)
+      const initial=facing?camera.quaternion.clone().multiply(facing):null
+      const lead=initial ? .5 : 0
+      animation=carton(index,model,profile,initial)
       explainOpening(true)
       velocity=0
-      animation(0)
+      animation(-lead)
       lastCueAt=0
       podium.raise(0)
       draw()
-      started=performance.now()
+      started=performance.now()+lead*1000
       raf=requestAnimationFrame(present)
       return
     }

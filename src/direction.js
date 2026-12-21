@@ -28,10 +28,21 @@ export function suspension() {
   }
 }
 export function closeup(state,phaseTime,elapsed) {
-  const inShot=smooth(elapsed,.27,1.03)
+  // Settle early during descent. Holding this framing through the loaded
+  // stroke keeps sideways motion legible against a stationary pair of rods.
+  const inShot=smooth(elapsed,.16,.72)
   if(state==='down'||state==='close')return inShot
-  if(state==='lift')return inShot*(1-smooth(phaseTime,.16,.8))
+  if(state==='lift')return inShot*(1-smooth(phaseTime,.22,.8))
   return 0
+}
+
+// Follow the two button holds on the same clock as the take, so scrubbing
+// or changing playback speed never leaves the lesson on the wrong side.
+export function lessonView(time,cues){
+  const [,lock,inward,drop]=cues
+  const side=smooth(time,lock.time,Math.min(inward.time,lock.time+.42))*
+    (1-smooth(time,drop.time,drop.time+.36))
+  return {yaw:side*Math.PI/2,tilt:0,scale:1}
 }
 
 export function cameraRig(){

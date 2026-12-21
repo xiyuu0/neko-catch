@@ -1,4 +1,4 @@
-import { Machine, contactModel } from './game.js'
+import { Machine } from './game.js'
 import { classicBridge, bridges, previousBridges, v5Bridges, v9Bridges, v10Bridges, v11Bridges } from './bridges.js'
 import { prizes, defaultToys } from './prizes.js'
 import { cartons } from './boxes.js'
@@ -8,9 +8,9 @@ import { motionModel } from './hoist.js'
 // Fixed-time controls make a compact record. Run them through a fresh world
 // to recover the solver's contacts as well as the visible pose. No external
 // input is passed to the physics engine's binary snapshot decoder.
-const key='neko-catch.v1.'
-const layouts={3:previousBridges,4:previousBridges,5:v5Bridges,7:v9Bridges,10:v10Bridges,11:v11Bridges}
-const profileKeys=['alternate','reserve','archive','history']
+const layouts={3:previousBridges,4:previousBridges,5:v5Bridges,7:v9Bridges,10:v10Bridges,11:v11Bridges,12:bridges}
+// Up to seven previous sets of hardware can coexist with the active one.
+const profileKeys=['alternate','reserve','archive','history','legacy','older','original']
 const whole=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
 const stopped=g=>g.state==='ready'||g.state==='won'
 const hold=(g,axis,ticks,motion)=>{
@@ -24,7 +24,8 @@ function replayTurn(g,turn,tape) {
   hold(g,'x',turn.x)
   // Existing saves contain input ticks. Finish each saved grab under its
   // original contact rules. Further grabs keep this saved rack and material.
-  const compatible=g.bridge.classic?[1,2]:g.bridge.generation===4?[3,4]:[g.bridge.generation]
+  const compatible=g.bridge.classic?[1,2]:g.bridge.generation===4?[3,4]:
+    [g.defaultContactModel,...(g.bridge.previousContacts??[])]
   if(!compatible.includes(turn.model??1))throw Error('Unknown contact model')
   g.contactModel=turn.model??1
   // A previous run keeps the exact travel that produced its contact history.
@@ -53,7 +54,7 @@ export class Session {
   }
   get canReplay() {return !!this.last && stopped(this.last)}
   get legacy() {return this.game.bridge!==this.layout}
-  // Old cabinets can open the current game in one tap even when four
+  // Old cabinets can open the current game in one tap even when several
   // versions already have progress. An empty slot represents a fresh run.
   get switches() {
     if(!this.legacy)return this.savedProfiles
@@ -145,7 +146,7 @@ export class Session {
     if(!data)return
     if(!whole(data.choice,prizes.length-1)||!Array.isArray(data.turns)||data.turns.length>8192)throw Error('Invalid save')
     const {turns,choice,lock}=data
-    if(Number.isInteger(data.version)&&(Object.hasOwn(layouts,data.version)||data.version===contactModel)) {
+    if(Number.isInteger(data.version)&&(Object.hasOwn(layouts,data.version)||data.version===this.layout.generation)) {
       if(!whole(data.box,cartons.length-1))throw Error('Invalid carton')
       // Even the initial contact cache depends on rail spacing. Never replay
       // a recorded turn on different rails. An unused cabinet upgrades freely.
@@ -175,7 +176,7 @@ export class Session {
 
 // Isolate each cabinet so a second tab on a different machine or an invalid
 // entry cannot replace all games. A blocked save must not stop play.
-export function journal(onError=()=>{},storage=()=>window.localStorage) {
+export function journal(onError=()=>{},storage=()=>window.localStorage,key='neko-catch.v1.') {
   function read(name){
     try {return JSON.parse(storage().getItem(key+name))}
     catch(error){onError(error);return null}
@@ -196,6 +197,7 @@ export function journal(onError=()=>{},storage=()=>window.localStorage) {
       const p=read('preferences')
       return {
         station:whole(p?.station,bridges.length-1)?p.station:0,
+        language:p?.language==='tw'?'tw':'hk',introSeen:p?.introSeen===true,
         quality:['high','balanced','eco'].includes(p?.quality)?p.quality:'balanced',
         camera:p?.camera==='manual'?'manual':'auto',
         lighting:['day','dusk','night'].includes(p?.lighting)?p.lighting:'day',

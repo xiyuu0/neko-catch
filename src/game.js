@@ -5,8 +5,9 @@ import { Crosshead, jawDrive } from './drive.js'
 import { Hoist, homeTime, motionModel } from './hoist.js'
 
 import { cartons, v10Cartons, v5Cartons, previousCartons, classicCarton, cartonCollider } from './boxes.js'
-import { tangentSpeed, seatContact, Tread } from './contact.js'
-import { roundedSole, Cushion, bevel } from './pad.js'
+import { tangentSpeed, seatContact, Tread, resistAcrossTube } from './contact.js'
+import { roundedSole, Cushion, bevel, seatOnFace } from './pad.js'
+import { Compliance } from './compliance.js'
 
 export const initPhysics = () => RAPIER.init()
 export const STEP = 1 / 120
@@ -17,9 +18,15 @@ export const claw = { homeX: -1.56, homeZ: 1.65, top: 2.6, spread: 1.03, speed: 
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b))
 const ease = t => t * t * (3 - 2 * t)
 const zero = {x: 0, y: 0, z: 0}
+function setRailFriction(support,mu){
+  if(mu===support.friction)return
+  support.tube.setFriction(mu)
+  support.friction=mu
+}
 const upright = {x:0,y:0,z:0,w:1}
 const wrist = { spring:18, damping:.37 }
 const ramp = (t, duration) => t < duration ? t*t/(2*duration) : t-duration/2
+const closingTravel=.76
 export const toe = { x: .106, y: .034, angle: .28, w: .09, h: .051, d: .182, bevel: .017 }
 export const lipReach=.101
 
@@ -66,6 +73,7 @@ export class Machine {
     if(!Number.isInteger(boxIndex)||!cartons[boxIndex])throw Error('Unknown carton')
     const {classic,grip,friction,generation}=this.bridge
     this.boxIndex=boxIndex
+    this.spread=this.bridge.spread??claw.spread
     this.compliant=generation>=11
     this.flexible=generation>=12
     this.boxInverse=new Quaternion()
@@ -84,15 +92,23 @@ export class Machine {
     // the two-axis carriage remain vertical in the world frame.
     const {offset,rx,rz} = this.bridge
     const tilt = new Quaternion().setFromEuler(new Euler(rx,0,rz,'XYZ'))
+    this.railAxis=this.bridge.sleeve&&rz?new Vector3(1,0,0).applyQuaternion(tilt):null
+    this.acrossRack=new Vector3(0,0,1).applyQuaternion(tilt)
+    this.rackUp=new Vector3(0,1,0).applyQuaternion(tilt)
     const k = Math.SQRT1_2
     const tubeRotation = new Quaternion(0,0,k,k).premultiply(tilt)
-    const tubeAt=(y,z)=>world.createCollider(shape.capsule(rail.halfLength, rail.radius)
-      .setRotation(tubeRotation).setTranslation(...new Vector3(0,y,z).applyQuaternion(tilt).toArray())
-      .setFriction(friction))
+    const tubeAt=(y,z,sleeve)=>{
+      const tube=shape.capsule(rail.halfLength, rail.radius)
+        .setRotation(tubeRotation).setTranslation(...new Vector3(0,y,z).applyQuaternion(tilt).toArray())
+        .setFriction(sleeve?.grip??friction)
+      if(sleeve)tube.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+      return world.createCollider(tube)
+    }
     this.supports = []
     for (const sign of [-1, 1]) {
-      const tube=tubeAt(0,sign*offset)
-      this.supports.push({tube, sliding:false, engaged:true})
+      const sleeve=this.bridge.sleeve
+      const tube=tubeAt(0,sign*offset,sleeve)
+      this.supports.push({tube,sleeve,sign,sliding:false,engaged:true})
       world.createCollider(shape.cuboid(.1, 4, 4).setTranslation(sign * 3.31, 0, 0))
       world.createCollider(shape.cuboid(4, 4, .1).setTranslation(0, 0, sign * 2.38))
     }
@@ -130,7 +146,8 @@ export class Machine {
       this.signals.push({name,data})
       this.onMechanism?.(name,data)
     }
-    this.contactModel=classic?2:this.bridge.generation
+    this.defaultContactModel=classic?2:(this.bridge.contactModel??generation)
+    this.contactModel=this.defaultContactModel
     this.home()
     for (let i = 0; i < 45; i++) world.step()
     this.box.sleep()
@@ -144,6 +161,10 @@ export class Machine {
 
   home() {
     this.drive.reset()
+    this.parallelSlip=false
+    this.flankLoad=0
+    this.mounts=this.flex=null
+    this.lidPull=null
     this.hoist=null
     this.motor=motorFor(this.bridge,motionModel)
     this.touched = false
@@ -165,7 +186,7 @@ export class Machine {
     this.z = claw.homeZ
     this.y = claw.top
     this.heave=this.springRate=this.liftSpeed=0
-    this.span = claw.spread
+    this.span = this.spread
     this.placePads()
     this.phase('ready')
   }
@@ -181,7 +202,7 @@ export class Machine {
 
   press(axis) {
     if (axis === 'x' && this.state === 'ready') {
-      this.contactModel=this.bridge.classic?2:this.bridge.generation
+      this.contactModel=this.defaultContactModel
       this.phase('right')
     }
     else if (axis === 'z' && this.state === 'aim') this.phase('in')
@@ -195,6 +216,10 @@ export class Machine {
       this.signals.length=0
       this.motor=motorFor(this.bridge,motion)
       this.hoist=motion>=8?new Hoist(STEP):null
+      if(this.contactModel>=20){
+        this.mounts=new Compliance()
+        this.flex=this.mounts.value
+      }
       if(this.contactModel>=4)this.drive.engage(this.pads)
       this.phase('down')
     }
@@ -222,8 +247,9 @@ export class Machine {
     const scrape=this.scrape
     scrape.speed=scrape.force=0
     for(const support of this.rails) {
-      let point, normal, impact=0, speed=0, edge=0
-      this.world.contactPair(this.cartonShape,support.tube,m=>{
+      let point, normal, impact=0, speed=0, edge=0,inside=0,vertical=0
+      this.world.contactPair(this.cartonShape,support.tube,(m,flipped)=>{
+        const before=impact
         for(let j=0;j<m.numContacts();j++)impact+=m.contactImpulse(j)
         if(this.compliant){
           if(!m.numSolverContacts())return
@@ -235,6 +261,15 @@ export class Machine {
             if(m.solverContactDist(j)>=.002)continue
             const p=m.solverContactPoint(j),v=tangentSpeed(this.box,p,n)
             if(!point||v>speed){point=p;speed=v}
+          }
+          if(support.sleeve){
+            if(this.contactModel>=20&&impact>before){
+              vertical+=Math.max(0,(flipped?1:-1)*this.rackUp.dot(n))*(impact-before)
+              // Normal towards the gap, measured in the actual rack frame.
+              const inward=(flipped?-1:1)*support.sign*this.acrossRack.dot(n)
+              inside=Math.max(inside,inward)
+            }
+            resistAcrossTube(this.box,m,impact-before,support.sleeve.across*(1-this.flankLoad),this.railAxis)
           }
           return
         }
@@ -257,8 +292,13 @@ export class Machine {
       if(this.flexible){
         // An edge rolls on a smaller patch of the sleeve. Keep static
         // support at rest, with less drag across the radius during a slide.
-        const mu=sliding?this.railFriction.glide*(1-.23*edge):this.railFriction.grip
-        if(mu!==support.friction){support.tube.setFriction(mu);support.friction=mu}
+        // Wait for both sleeve speeds and the current claw loads before
+        // choosing friction for the next physics step.
+        if(support.sleeve){
+          support.axial=point?this.axialSpeed(this.box.velocityAtPoint(point)):0
+          support.inside=point?inside:0
+        }
+        else setRailFriction(support,sliding?this.railFriction.glide*(1-.23*edge):this.railFriction.grip)
         support.edge=point?edge:0
         support.point=point
       }else if (sliding!==support.sliding) support.tube.setFriction(sliding?this.railFriction.glide:this.railFriction.grip)
@@ -273,9 +313,85 @@ export class Machine {
         }
       }
       support.sliding=sliding
+      support.justLanded=!!point&&!support.engaged
+      support.strike=point?vertical:0
       support.engaged=!!point
     }
     this.supportTicks=this.supports.every(s=>s.engaged)&&!this.rails.some(s=>s.sliding)?this.supportTicks+1:0
+  }
+
+  axialSpeed(v){
+    return this.railAxis?this.railAxis.dot(v):v.x
+  }
+
+  updateSleeves(){
+    const {grip,glide,traction,rolling,viscous}=this.bridge.sleeve
+    const [a,b]=this.supports
+    // Under a shoe load the ribs yield on the inner shoulders of the
+    // sleeves. A flat shelf, a single pivot and an unloaded wedge keep all
+    // their normal grip. No torque or preferred roll direction is imposed.
+    if(this.contactModel>=20){
+      const flanks=ease(clamp((Math.min(a.inside,b.inside)-.28)/.22,0,1))
+      const load=ease(clamp(2*Math.max(...this.contactLoad),0,1))
+      this.flankLoad=flanks*load
+    }
+    if(this.lidPull && a.engaged && b.engaged){
+      // A compressed shoe can shear the carton along both tubes. Restore
+      // normal grip as the *measured* load disappears. This never drives
+      // the carton: lateral force still comes from the rubber contacts.
+      const lid=this.bridge.lid
+      const axial=this.axialSpeed(this.box.linvel()),speed=Math.abs(axial)
+      if(speed>.01)this.box.wakeUp()
+      // The inclined sleeves have directional ribs. Sliding downhill
+      // catches the ribs more strongly. Both directions dissipate energy.
+      const ribs=lid.downhill?lid.downhill*ease(clamp(-Math.sign(this.railAxis.y)*axial/.09,0,1)):0
+      const running=lid.glide+ribs+lid.drag*ease(clamp(speed/.39,0,1))
+      const loaded=speed>.01?running:lid.breakaway
+      const pressure=ease(clamp(this.cushions[this.lidPull.side].pressure*1.5,0,1))
+      const mu=grip+(loaded-grip)*pressure
+      for(const support of this.supports)setRailFriction(support,mu)
+      return
+    }
+    const slow=Math.min(Math.abs(a.axial),Math.abs(b.axial))
+    const fast=Math.max(Math.abs(a.axial),Math.abs(b.axial))
+    const parallel=a.axial*b.axial>0
+    if(this.contactModel>=17){
+      const v=this.box.linvel()
+      // Require both ends to start sliding together. A lower exit threshold
+      // keeps the last few millimetres from chattering between slip and grip.
+      this.parallelSlip=parallel && slow>Math.abs(v.z) && (this.parallelSlip
+        ? slow>Math.max(.003,.4*fast)
+        : slow>Math.max(.06,.7*fast) && !this.drive.arms.every(arm=>arm.contact))
+      if(this.parallelSlip){
+        // Rapier may otherwise sleep a moving carton as the shoe lifts.
+        // Waking it resets the idle timer without supplying any momentum.
+        const speed=Math.abs(this.axialSpeed(v))
+        if(speed>.01)this.box.wakeUp()
+        // The elastomer deforms more under load. As the measured shoe
+        // pressure fades, the remaining drag falls with the sliding speed.
+        const loaded=glide+traction*ease(clamp((slow-.08)/.245,0,1))
+        const free=Math.min(grip,rolling+viscous*speed)
+        const mu=free+(loaded-free)*Math.max(...this.contactLoad)
+        for(const support of this.supports)setRailFriction(support,mu)
+        return
+      }
+    }
+    // Model 16 restored full grip at release. Keep that discontinuity only
+    // when reconstructing an existing turn, including mid-grab reloads.
+    const coasting=this.contactModel===16 && parallel &&
+      slow>Math.max(.02,.7*fast,Math.abs(this.box.linvel().z)) &&
+      !this.drive.arms.some(arm=>arm.contact)
+    for(const s of this.supports){
+      const speed=Math.abs(s.axial)
+      let mu=!coasting&&speed>.02?glide:grip
+      if(this.bridge.sleeve.drag && speed>.2){
+        // A fast release on one rod dissipates more energy than a slow
+        // turn. Use each contact's local speed to leave the pivot free.
+        const free=1-Math.max(...this.contactLoad)
+        mu+=this.bridge.sleeve.drag*free*ease(clamp((speed-.2)/.72,0,1))
+      }
+      setRailFriction(s,mu*(1-.2*this.flankLoad))
+    }
   }
 
   readFingers() {
@@ -373,20 +489,36 @@ export class Machine {
         if ((coupled && this.drive.stopTicks>=3) || high - this.y > (this.bridge.classic ? .155 : .133) || this.y <= -.17) {
           this.stopY=this.y
           this.bottom = Math.max(this.y, high - (this.bridge.classic ? .063 : this.bridge.preload))
+          if(this.contactModel>=18 && this.bridge.lid && this.supports.every(s=>s.engaged)){
+            const side=this.cushions.findIndex(c=>c.mode==='face'&&c.normal.y>.85)
+            if(side>=0 && this.drive.arms[side].contact && !this.drive.arms[1-side].contact){
+              const seat=this.contactModel>=20?seatOnFace(this,side,this.bottom):this.bottom
+              this.lidPull={side,seat}
+            }
+          }
           this.phase('close')
         }
         break
       }
       case 'close':
+        if(this.lidPull){
+          // Seat the rubber while the wrist is still wide, then unload it
+          // along the closing arc. This avoids bouncing off the lid before
+          // the inward stroke and applying most of the force at lift-off.
+          const {compression,relief}=this.bridge.lid
+          const travel=(this.spread-this.span)/closingTravel
+          const release=ease(clamp((travel-.35)/.56,0,1))
+          this.bottom=this.lidPull.seat-compression+(compression+relief)*release
+        }
         this.y=this.stopY+(this.bottom-this.stopY)*ease(Math.min(1,t/.096))
-        this.span = claw.spread - .76 * ease(Math.min(1, (this.compliant?this.drive.close():t) / .52))
+        this.span = this.spread - closingTravel * ease(Math.min(1, (this.compliant?this.drive.close():t) / .52))
         if(this.compliant)this.closedSpan=this.span
         if (t >= .62) this.phase('lift')
         break
       case 'lift': {
         const command=this.bottom+ramp(coupled?this.drive.lift():t,.1)*2.15
         const closed=this.compliant?this.closedSpan:.27
-        this.span = closed + (this.compliant?claw.spread-closed:.76) * ease(clamp((t - this.motor.hold) / .48, 0, 1))
+        this.span = closed + (this.compliant?this.spread-closed:.76) * ease(clamp((t - this.motor.hold) / .48, 0, 1))
         this.y = this.hoist ? this.hoist.step(this,command,claw.top) : Math.min(claw.top,command)
         if (this.y === claw.top && t >= .8) {
           this.fromX = this.x
@@ -419,6 +551,8 @@ export class Machine {
     if(this.flexible)this.boxInverse.copy(this.box.rotation()).invert()
     this.readRails()
     this.readFingers()
+    if(this.bridge.sleeve)this.updateSleeves()
+    this.mounts?.step(this,STEP)
     if (this.box.translation().y < -1.56) {
       this.phase('won')
     } else if (this.state === 'return' && this.ticks * STEP >= (this.hoist?homeTime:.86)) {

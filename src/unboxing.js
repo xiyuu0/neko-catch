@@ -138,19 +138,36 @@ function illumination(root) {
 export function unboxing(scene,packs) {
   const root=new T.Group()
   const carton=foldingCarton(root,packs),shine=illumination(root)
-  return (index,stand,profile)=>{
+  return (index,stand,profile,initial)=>{
     if(profile)carton.body.scale.set(profile.w/1.43,profile.d/2.54,profile.h/1.06)
     carton.select(index)
     scene.add(root)
+    // In this folding mesh the cover faces +Z. In the machine it faces
+    // +Y. Preserve the final tray orientation across the two cameras.
+    const start=initial?.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-PI/2))
+    const size=carton.body.scale.clone()
+    const closed=new T.Quaternion()
     return t=>{
       if(t>=3.5) {
         scene.remove(root)
+        stand.visible=true
         stand.rotation.set(0,0,0)
         stand.position.set(0,0,0)
         stand.scale.setScalar(1)
         return false
       }
       carton.open(t)
+      if(start){
+        const turn=smooth(t,-.5,0)
+        carton.body.scale.copy(size).multiplyScalar(.84+.16*turn)
+        if(t<0){
+          closed.copy(carton.body.quaternion)
+          carton.body.quaternion.slerpQuaternions(start,closed,turn)
+          carton.body.position.y+=.028*Math.sin(PI*turn)
+        }
+      }
+      // Keep even the shallowest carton closed visually while it turns.
+      stand.visible=t>=.33
       shine(t)
       const lift=smooth(t,.72,1.44),grow=smooth(t,1.32,1.96)
       const bounce=Math.sin(PI*smooth(t,1.63,2.22))

@@ -781,3 +781,185 @@ header .tools button:active,#music:active,#back:active{box-shadow:inset 0 2px 6p
 
 #counterPanel[data-spot-name=tokens][data-keyboard]{bottom:calc(var(--keyboard) + 7px)}
 #counterPanel[data-spot-name=tokens][data-keyboard] #counterNav{display:none}
+
+/* 03 practice uses the wallet and coin-slot footprints. Nothing covers the
+   carton or either of the large, fixed-position direction buttons. */
+#trialVersions{
+  pointer-events:auto;display:flex;align-items:stretch;padding:3px;gap:2px;height:42px;
+  border-radius:13px;border:1px solid #6b6474;background:linear-gradient(#716478,#362b42 12%,#503b4f);
+  box-shadow:inset 0 2px 3px #140f24,0 1px 0 #ffffffba,0 3px 5px #26152038
+}
+#trialVersions button{
+  min-width:47px;border-radius:9px;color:#fff3e7;font:800 15px Arial,sans-serif;
+  text-shadow:0 1px 1px #24162f
+}
+#trialVersions [data-version="15"]{min-width:3.4em}
+#trialVersions [aria-pressed=true],#lessonList button[data-version="15"]{
+  color:#661731;text-shadow:0 1px #ffffff99;background:linear-gradient(#ffefed,#ff92aa);
+  box-shadow:inset 0 1px 1px white,inset 0 -2px #db597a,0 1px 4px #24162f66
+}
+#trialVersions [data-version="14"][aria-pressed=true]{background:linear-gradient(white,#ffe3ab);color:#74442d;box-shadow:inset 0 -2px #c79864}
+.machine[data-practice] #restart:disabled,.machine[data-practice] #coinSlot:disabled{opacity:.6}
+.machine[data-practice] #coinSlot{--ink:#672541}
+.demoLamp{
+  width:85%;flex:1;display:grid;place-items:center;min-height:0;color:#fff1b3;
+  background:radial-gradient(ellipse at bottom,#983752,#4b243a);border-radius:8px;
+  box-shadow:inset 0 3px 5px #1a0c2677,0 1px white
+}
+.demoLamp svg{width:1.35em;height:1.35em;filter:drop-shadow(0 0 3px #ffd365aa)}
+#lessons,#retry{padding:clamp(14px,4vw,24px);overscroll-behavior:contain}
+#lessons{width:min(94vw,455px);text-align:left}
+#lessons header{display:flex;justify-content:space-between;padding:0}
+#lessons h2{margin:0}
+#lessons [data-close]{height:38px;min-width:38px;font:700 24px Arial}
+#lessons p{font-size:14px;color:#765461;line-height:1.5;margin:9px 0 12px}
+#lessonList{display:grid;gap:9px}
+#lessonList>div{
+  display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:3px 7px;
+  padding:12px;border:1px solid #e6c6c2;border-radius:18px;background:#fffefd;box-shadow:0 2px #ebd1c5
+}
+#lessonList small{font-size:13px;line-height:1.4;font-weight:600;color:#765461;grid-area:2/1}
+#lessonList button{
+  grid-row:1/3;grid-column:2;min-height:42px;padding:0 9px;gap:3px;
+  background:linear-gradient(white,#ffedca);border:1px solid #a96d6e;border-radius:13px;
+  box-shadow:inset 0 -2px #edcc9e,0 1px 2px #3c213433;font:bold 15px Arial
+}
+#lessonList button[data-version="15"]{grid-column:3}
+#lessonList button:only-of-type{grid-column:2/4;min-width:88px}
+#lessonList button svg{width:.86em}
+#retry p{text-align:left}
+#retry #undoMove{background:linear-gradient(#c3fffe,#79e7df);box-shadow:inset 0 3px #f1fffd,0 3px #42a6a2,0 5px #514052}
+#retry [data-close]{width:100%;margin-top:10px;min-height:40px;text-decoration:underline}
+@media(max-width:680px),(max-height:620px){
+  #trialVersions{height:38px}
+  #trialVersions button{min-width:39px;font-size:13px}
+  .machine[data-practice] #cinema strong{font-size:13px;padding:0 7px;letter-spacing:0}
+}
+@media(max-width:405px){
+  #lessonList>div{padding:9px;gap:4px}
+  #lessonList button{padding-inline:7px;font-size:14px}
+  #lessonList small{font-size:12px}
+  .machine[data-practice] #cinema strong svg{display:none}
+}
+@media(max-width:359px),(max-height:500px){
+  #trialVersions{height:33px;padding:2px}
+  #trialVersions button{min-width:33px;font-size:12px}
+  .machine[data-practice] #timecode{display:none}
+}
+@media(max-height:500px){
+  .demoLamp{min-width:28px;height:100%}
+}
+
+/* Street entrance and the cabinet's practice controls */
+#lobby[data-walk=street] #walkbar button{
+  min-width:clamp(142px,24vmin,210px);height:clamp(57px,8.4vmin,76px);padding-inline:1em
+}
+#walkbar #quick02{
+  color:#4b2940;background:linear-gradient(#fffbdf,#ffdea0);
+  box-shadow:inset 0 -4px #eaac7070,0 4px #834137,0 7px 20px #26092959
+}
+#quick02 span{display:grid;line-height:1.22;gap:2px;font-size:clamp(16px,2.3vmin,22px)}
+#quick02 small{font-size:clamp(11px,1.5vmin,14px);color:#865037;letter-spacing:.01em}
+#quick02 svg{color:#bf2441;width:1em}
+#lobby[data-walk] #resumeCabinet{
+  pointer-events:auto;background:linear-gradient(#4d2b42ef,#2b1729f2);border:1px solid #ffe3c2;
+  min-height:43px;color:#fff0d0;font-size:clamp(14px,2vmin,18px);padding:0 1.15em;
+  border-radius:30px;box-shadow:0 3px 10px #35102063;white-space:nowrap
+}
+#resumeCabinet:active,#watchLesson:active,#formal:active,#quick02:active{transform:translateY(2px)}
+#formal{
+  pointer-events:auto;background:linear-gradient(#fffbf1,#ffdda4);border:2px solid white;
+  box-shadow:0 2px #904043,0 3px 7px #4f152457;border-radius:22px;
+  color:#702b3d;gap:2px;padding:0 .72em;height:41px;font-size:15px
+}
+#formal svg{width:.8em}
+#watchLesson{
+  flex-direction:column;gap:4px;background:linear-gradient(#ffedc0,#ffcd8d);
+  box-shadow:inset 0 0 0 2px white,0 2px #805361,0 4px 6px #46183036;
+  color:#673149;width:100%;height:clamp(52px,calc(var(--diameter)*.49),76px);
+  font-size:clamp(12px,1.6vmin,16px);border-radius:12px
+}
+#watchLesson svg{width:1.2em;color:#b92a51}
+#watchLesson:disabled,#formal:disabled,#restart:disabled{opacity:.6;pointer-events:none}
+.lessonSheet{width:min(380px,93vw);padding:22px 22px 16px;overflow:auto;overscroll-behavior:contain}
+#guideToy{
+  display:block;object-fit:contain;margin:0 auto 8px;border-radius:50%;
+  background:radial-gradient(circle,#fffdf3 50%,#ffebbf 73%);border:2px solid #fbd99c
+}
+.lessonSheet h2{margin-bottom:8px;font-size:clamp(19px,4.9vmin,25px)}
+.lessonSheet p{margin:8px auto 16px;color:#674458;line-height:1.58}
+.guideSteps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:15px}
+.guideSteps>div{display:grid;justify-items:center;gap:7px;border-radius:19px;padding:14px 4px 13px;background:#ffe5e6;color:#80243c}
+.guideSteps>div+div{background:#d6f5f4;color:#165b73}
+.guideSteps b{
+  border-radius:50%;line-height:33px;width:38px;height:38px;
+  color:white;background:linear-gradient(#ff8798,#e23860);border:2px solid #fffcf6;
+  box-shadow:0 3px #ac2850;font-size:22px
+}
+.guideSteps>div+div b{background:linear-gradient(#53cee4,#138eb8);box-shadow:0 3px #186486}
+.guideSteps strong{font-size:16px;margin-top:3px}
+.guideSteps small{font-size:12px;font-weight:600}
+.lessonSheet .plainButton{margin:9px auto 0;min-height:43px;padding:0 20px;color:#844557;font-size:15px}
+#confirmReset .action{background:linear-gradient(#c2ffed,#74e4d0);box-shadow:inset 0 3px #ecfff6,0 3px #36a99d,0 5px #347577;color:#16464a}
+#confirmReset .badge{color:#cc3b68}
+#confirmRestart{color:#ad1f47}
+#helpLesson,#showLesson{gap:9px}
+#helpLesson svg,#showLesson svg{width:1em}
+[data-result] #status{color:#abffe7;text-shadow:0 0 4px #55ffd547}
+[data-result] #previous{background:linear-gradient(#fff9e7,#ffdcaa);box-shadow:0 2px #9c4557,0 2px 12px #53162b42}
+.move{touch-action:none;-webkit-touch-callout:none}
+#skip,#cinema strong{white-space:nowrap}
+#compare,#compareViews{
+  position:absolute;left:clamp(8px,2.1dvh,18px);bottom:clamp(6px,1.6dvh,15px);
+  font-size:clamp(13px,1.88dvh,16px);border:1.6px solid #67465c;border-radius:26px;
+  background:linear-gradient(#fffef6,#ffdea6);color:#6a3652;
+  height:clamp(34px,5.2dvh,44px);white-space:nowrap;box-shadow:inset 0 2px #fff,0 3px #35224665;
+}
+#compare{gap:5px;padding:0 .85em}
+#compare svg{width:1.14em;stroke-width:1.8}
+#compare:active{transform:translateY(2px)}
+#compare[aria-expanded=true]{left:auto;right:clamp(8px,2.1dvh,18px)}
+#compare[aria-expanded=true] svg{display:none}
+#compareViews{display:flex;padding:2px;background:#fffaf2}
+#compareViews button{min-width:4.8em;font-size:inherit;border-radius:20px;padding:0 .68em;color:#6c3549}
+#compareViews [aria-pressed=true]{background:linear-gradient(#ff93ad,#da305b);color:white;text-shadow:0 1px 2px #973a50}
+#compareViews #afterGrab[aria-pressed=true]{background:linear-gradient(#82e3db,#40c2c9);color:#173a51;text-shadow:none}
+@media(max-width:360px),(max-height:480px){
+  #compare,#compareViews{font-size:12px}
+  #compareViews button{min-width:4.5em;padding:0 .52em}
+}
+@media(max-width:440px){
+  #skip{padding:0 .6em;gap:2px}
+  #cinema strong{padding-inline:.55em;letter-spacing:0}
+  #lobby[data-walk=street] #walkbar button{min-width:0;width:min(43vw,168px);padding-inline:5px;font-size:16px}
+  #formal{height:36px;font-size:13px;padding-inline:.5em}
+  .lessonSheet{padding:18px 15px 11px}
+  .machine:is([data-result],[data-film=replay],[data-practice]) .readout{gap:4px;letter-spacing:0}
+  .machine:is([data-result],[data-film=replay],[data-practice]) #status{padding-inline:.42em;font-size:clamp(12px,3.55vw,15px)}
+  .machine:is([data-result],[data-film=replay],[data-practice]) .readout::before,
+  .machine:is([data-result],[data-film=replay],[data-practice]) .readout::after{display:none}
+  [data-result] #previous{font-size:13px;aspect-ratio:auto;gap:3px;padding:0 9px}
+  [data-result] #previous svg{width:16px;height:16px}
+}
+@media(max-width:390px){
+  #cinema strong svg{display:none}
+  #skip{font-size:13px}
+}
+@media(max-width:339px){
+  #skip svg{display:none}
+  #skip{padding:0 .7em}
+  [data-result] #previous svg{display:none}
+  [data-result] #previous{padding-inline:6px}
+}
+@media(max-width:359px),(max-height:500px){
+  #formal{height:31px;font-size:12px}
+  #formal svg{display:none}
+  .guideSteps small{font-size:11px}
+  #resumeCabinet{font-size:13px}
+}
+@media(max-height:500px){
+  #guideToy{display:none}
+  #lobby[data-walk=street] #walkbar button{height:48px}
+  #lobby[data-walk] #resumeCabinet{min-height:34px}
+  #watchLesson{height:39px;flex-direction:row;width:auto;padding:0 9px;white-space:nowrap}
+}

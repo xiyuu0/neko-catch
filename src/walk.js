@@ -6,6 +6,7 @@ import { arcade } from './promenade.js'
 import { levels,slotAt,pose,frameWalk,cabinetBox,pickCabinet } from './arcade-layout.js'
 import { serviceUI,places } from './service.js'
 import { showBalance } from './token-deck.js'
+import { resumableStation } from './lesson.js'
 
 const $=id=>document.getElementById(id)
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -28,9 +29,11 @@ export function makeWalk(assets,slots,controls,show,toCarousel){
     <div id="pins"></div>
     <button id="toCorner">${icon('paw')}扭蛋同展示櫃${icon('chevron')}</button>
     <div id="guide">
+      <button id="resumeCabinet" hidden></button>
       <div id="walkHint"></div>
       <div id="walkbar">
         <button id="out">${icon('chevron')}<span>退後</span></button>
+        <button id="quick02" hidden>${icon('playIcon')}<span>快速試玩<small>02 號 · 新手推薦</small></span></button>
         <button id="go"></button>
         <button id="turn" aria-label="轉身望另一邊">${icon('rotate')}<span>轉身</span></button>
       </div>
@@ -78,9 +81,9 @@ export function makeWalk(assets,slots,controls,show,toCarousel){
   function versions(i){
     const holder=$('versions'),slot=slots[i]
     holder.replaceChildren()
-    holder.hidden=!slot.switches.length
+    holder.hidden=i!==2&&!slot.switches.length
     if(holder.hidden)return
-    holder.append(profileName(slot.game.bridge.generation))
+    if(slot.switches.length)holder.append(profileName(slot.game.bridge.generation))
     slot.switches.forEach((target,k)=>{
       const b=document.createElement('button')
       b.textContent=slot.legacy&&k===0?(target?.version===slot.layout.generation?'返 ':'試 ')+slot.layout.generation+' 版':profileName(target.version)
@@ -92,6 +95,12 @@ export function makeWalk(assets,slots,controls,show,toCarousel){
       }
       holder.append(b)
     })
+    if(i===2){
+      const trial=document.createElement('button')
+      trial.textContent='練習室 · 比較手感'
+      trial.onclick=()=>{if(interact())location.assign('?trial=03')}
+      holder.append(trial)
+    }
   }
   function setupMap(){
     for(let i=0;i<slots.length;i++){
@@ -112,6 +121,14 @@ export function makeWalk(assets,slots,controls,show,toCarousel){
     lobby.dataset.walk=entry?'street':selected?'detail':place?'counter':'inside'
     $('route').textContent=entry?'夜貓商店街':selected?num(choice)+' 號機':place?places[place]:labels[pos]
     $('guide').hidden=!!place||selected
+    $('quick02').hidden=!entry
+    const last=entry?resumableStation(slots,book,station):-1
+    $('resumeCabinet').hidden=last<0
+    if(last>=0){
+      const g=slots[last].game
+      const label=g.state==='won'?'領取公仔':g.state==='aim'?'繼續向入':'第 '+g.round+' 鋪'
+      $('resumeCabinet').textContent='繼續上次遊戲 · '+num(last)+' 號 '+label+' ›'
+    }
     $('decision').hidden=!selected
     $('counterPanel').hidden=!place
     $('out').hidden=$('turn').hidden=$('walkHint').hidden=$('toCorner').hidden=entry
@@ -124,7 +141,7 @@ export function makeWalk(assets,slots,controls,show,toCarousel){
       $('target').querySelector('p').innerHTML=prizes[s.choice].name+' · '+g.carton.name+'　<b aria-label="難度 '+t.difficulty+' 星">'+'★'.repeat(t.difficulty)+'</b>'
       $('start').querySelector('span').textContent=g.state==='won'?'領取公仔':g.state==='aim'?'繼續向入':g.state==='ready'&&book.paid(choice)?'已投幣 · 開始':g.state!=='ready'||g.round>1?'繼續第 '+g.round+' 鋪':'玩呢部'
       versions(choice)
-    }else if(!place)direction()
+    }else if(!place)direction(true)
     $('plan').hidden=!!trip
     balance()
     const target=trip?station:returnView
@@ -266,8 +283,11 @@ export function makeWalk(assets,slots,controls,show,toCarousel){
     book.crowd(book.quiet)
     cue('view');setupMap();invalidate()
   }
-  function direction(){
+  let lastDirection
+  function direction(force=false){
     const reverse=Math.cos(looking)<-.32
+    if(!force&&reverse===lastDirection)return
+    lastDirection=reverse
     const go=!pos?'行入機廳':reverse&&pos===1?'出門口':!reverse&&pos===4?'去櫃檯':'行前啲'
     const back=!reverse&&pos===1?'出門口':'退後'
     const main=$('go').querySelector('span'),other=$('out').querySelector('span')
@@ -277,15 +297,25 @@ export function makeWalk(assets,slots,controls,show,toCarousel){
       if($('route').textContent!==route)$('route').textContent=route
       $('toCorner').hidden=pos===4
     }
-    if($('walkHint').textContent!==message)$('walkHint').textContent=message
-    if(main.textContent!==go)main.textContent=go
-    if(other.textContent!==back){other.textContent=back;$('out').setAttribute('aria-label',back)}
+    $('walkHint').textContent=message
+    main.textContent=go
+    other.textContent=back
+    $('out').setAttribute('aria-label',back)
   }
   function step(amount){
     const reverse=Math.cos(looking)<-.32
     walk(pos+amount*(reverse?-1:1),reverse?pi:0)
   }
   $('go').onclick=()=>step(1)
+  function direct(i,warmup=false){
+    if(!interact()||pos!==0||i<0)return
+    cue('select')
+    from=1+Math.floor(i/2);oldYaw=0
+    mountGame()
+    play(i,warmup)
+  }
+  $('quick02').onclick=()=>direct(1,true)
+  $('resumeCabinet').onclick=()=>direct(resumableStation(slots,book,station))
   $('out').onclick=()=>step(-1)
   $('turn').onclick=()=>walk(pos,Math.cos(current.yaw)<-.32?0:pi)
   $('cancel').onclick=leave

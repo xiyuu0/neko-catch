@@ -16,6 +16,9 @@ export class Delivery {
     this.quiet=0
     this.landedAt=null
     this.trayAt=null
+    this.trayImpulse=0
+    this.stopAt=null
+    this.stopImpulse=0
     this.sliding=false
     this.hitStop=false
     this.scrape={speed:0,force:0,chute:true}
@@ -73,6 +76,9 @@ export class Delivery {
     const {impulse,slip}=this.contact(this.ramp)
     const tray=this.contact(this.tray)
     if(this.trayAt===null && tray.impulse>0)this.trayAt=this.time
+    if(this.trayAt!==null&&this.time-this.trayAt<.1){
+      this.trayImpulse=Math.max(this.trayImpulse,tray.impulse)
+    }
     // Contact readings drive light and audio. Include the tray as the carton
     // coasts across the seam, and silence the rub while it is airborne.
     this.scrape.force=(impulse+tray.impulse)/STEP
@@ -89,6 +95,8 @@ export class Delivery {
     const stop=!this.hitStop && this.contact(this.stop)
     if(stop && stop.impulse>.05) {
       this.hitStop=true
+      this.stopAt=this.time
+      this.stopImpulse=stop.impulse
       this.onCue('land',{impulse:stop.impulse,speed:stop.slip,x:this.box.translation().x,stop:true})
     }
     const still=speed(this.box.linvel())<.025 && speed(this.box.angvel())<.035

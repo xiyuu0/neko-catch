@@ -20,6 +20,30 @@ export function roundedSole(shape){
   return shape.roundConvexHull(new Float32Array(points),rubber.radius)
 }
 
+const underside=soleSection()
+// A stop can arrive one physics step earlier on a tilted lid. Recover the
+// seating datum from the actual carton plane and the curved support hull.
+// Only the wrist command changes. Rapier still decides whether it can pull.
+export function seatOnFace(g,side,fallback){
+  const pad=g.pads[side],c=g.cushions[side],p=pad.translation()
+  const q=new Quaternion().copy(g.box.rotation()).normalize()
+  const normal=new Vector3().copy(c.normal).applyQuaternion(q.clone().invert())
+  const axis=Math.abs(normal.x)>.998?'x':Math.abs(normal.y)>.998?'y':Math.abs(normal.z)>.998?'z':null
+  if(!axis)return fallback
+  const height=axis==='x'?g.carton.w:axis==='y'?g.carton.h:g.carton.d
+  const sign=Math.sign(normal[axis])
+  normal.set(0,0,0)[axis]=sign
+  normal.applyQuaternion(q)
+  const arm=normal.clone().applyQuaternion(new Quaternion().copy(pad.rotation()).normalize().invert())
+  let lowest=Infinity
+  for(const [z,y] of underside)lowest=Math.min(lowest,arm.z*z+arm.y*y)
+  const support=rubber.radius+rubber.halfX*Math.abs(arm.x)-lowest
+  const gap=new Vector3().copy(p).sub(g.box.translation()).dot(normal)-.5*height
+  const datum=p.y+(support-gap)/normal.y-g.bridge.preload-g.bridge.lid.bedding[side]
+  // Never use a grazing contact to force the shoe through a folded edge.
+  return fallback+Math.max(-rubber.radius/2,Math.min(rubber.radius/2,datum-fallback))
+}
+
 // A face has a single dominant normal in carton space. In the radius between
 // two faces the normal sweeps continuously from one face to the next.
 const unit=x=>Math.min(1,Math.max(0,x))

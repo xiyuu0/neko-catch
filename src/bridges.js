@@ -50,7 +50,44 @@ export const v11Bridges=v10Bridges.map(b=>({
 // Keep every rack dimension, carton and motor from the four-rod release.
 // Only the contact model changes, so its inputs need a separate journal.
 export const bridges=v11Bridges.map(b=>({...b,generation:12}))
+// The 03 comparison room and the full hall share the same V15 hardware.
+// Only the opening and shoe preload change at the crosshead. The motors,
+// cartons and rod spacing are shared with the original version.
+export const pullTrial={
+  ...bridges[2],generation:15,spread:1.09,preload:.044,
+  // Keep the original rack and its previous contact laws for replays.
+  contactModel:20,previousContacts:[15,16,17,18],
+  sleeve:{grip:.155,glide:.095,across:.16,traction:.033,rolling:.012,viscous:.26},
+  // Compression travel of a single shoe on a supported lid, and the
+  // axial breakaway and running friction of the loaded sleeves.
+  lid:{compression:.028,relief:.036,breakaway:.115,glide:.06,drag:.05,
+    // Left and right shoe seating travel measured from the undeformed sole.
+    bedding:[.00885,.0124]}
+}
+// The release keeps all six sets of motors, jaw limits, rack angles and
+// carton masses. The two downhill sleeves need enough grip to arrest a
+// slide even when the shoe no longer carries any weight.
+const surfaces=[
+  [.158,.097,.055,.125],
+  [.150,.092,.050,.115],
+  null,
+  [.165,.102,.060,.130],
+  [.183,.123,.111,.145],
+  [.190,.128,.118,.150]
+]
+export const arcadeBridges=bridges.map((bridge,i)=>{
+  if(i===2)return pullTrial
+  const [grip,glide,rolling,drag]=surfaces[i]
+  const ribs=i===4?{breakaway:.1,glide:.032,downhill:.027}:
+    i===5?{breakaway:.083,glide:.015,downhill:.041}:null
+  const bedding=i===4?[0,0]:i===5?[.0045,0]:[.0134,.0131]
+  return {...bridge,generation:15,contactModel:20,previousContacts:[19],spread:1.09,preload:.044,
+    sleeve:{...pullTrial.sleeve,grip,glide,rolling,drag},
+    lid:{...pullTrial.lid,...ribs,bedding}}
+})
 export function profileName(version){
+  if(version===12)return 'V14 原版'
+  if(version===15)return 'V15.1'
   return version>=11?'第 '+version+' 版':version===10?'窄桿版':version===7?'舊桿距':'舊輕盒'
 }
 

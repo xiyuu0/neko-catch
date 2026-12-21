@@ -113,39 +113,70 @@ export async function hardware(matcap) {
 // No projected silhouette travels across the carton during either aiming step.
 export function contactShading(materials) {
   const tips=[new T.Vector3(),new T.Vector3()]
-  const spot=new T.Vector3()
+  const patches=[new T.Vector4(),new T.Vector4()]
+  const axes=[new T.Vector3(),new T.Vector3()]
+  const spot=new T.Vector3(),origin={value:new T.Vector3()}
   const inverse={value:new T.Matrix3()}, offset={value:rail.offset}
   const outer={value:false}
   for(const m of materials)m.onBeforeCompile=shader=>{
     shader.uniforms.railAxes=inverse
     shader.uniforms.railGap=offset
+    shader.uniforms.railOrigin=origin
     shader.uniforms.outerRods=outer
     shader.uniforms.shoes={value:tips}
+    shader.uniforms.patches={value:patches}
+    shader.uniforms.shoeAxes={value:axes}
     shader.vertexShader='varying vec3 cartonPoint;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\n cartonPoint=(modelMatrix*vec4(position,1.)).xyz;')
-    shader.fragmentShader='varying vec3 cartonPoint;\nuniform vec3 shoes[2];uniform mat3 railAxes;uniform float railGap;uniform bool outerRods;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader=`
+      varying vec3 cartonPoint;
+      uniform vec3 shoes[2],shoeAxes[2],railOrigin;
+      uniform vec4 patches[2];
+      uniform mat3 railAxes;
+      uniform float railGap;
+      uniform bool outerRods;
+      float contactPatch(vec4 patchData,vec3 axis){
+        vec3 delta=cartonPoint-patchData.xyz;
+        float stroke=dot(delta,axis);
+        float distance2=max(0.,dot(delta,delta)-.63*stroke*stroke);
+        float radius=.052+.044*patchData.w;
+        return patchData.w*(1.-smoothstep(.00015,radius*radius,distance2));
+      }
+    `+shader.fragmentShader.replace(
       '#include <opaque_fragment>',`
         float rubberDistance=min(
           length((cartonPoint-shoes[0])*vec3(.71,1.,.87)),
           length((cartonPoint-shoes[1])*vec3(.71,1.,.87)));
-        vec3 localRail=railAxes*cartonPoint;
+        float pressure=max(contactPatch(patches[0],shoeAxes[0]),contactPatch(patches[1],shoeAxes[1]));
+        vec3 localRail=railAxes*(cartonPoint-railOrigin);
         float railDistance=length(vec2(localRail.y,abs(localRail.z)-railGap));
         if(outerRods)railDistance=min(railDistance,length(vec2(
           localRail.y-(${outerRail.y}),abs(localRail.z)-${outerRail.offset})));
-        float attenuation=.40*(1.-smoothstep(.067,.211,rubberDistance))
+        float attenuation=.30*(1.-smoothstep(.052,.211,rubberDistance))
                          +.36*(1.-smoothstep(${rail.radius},.24,railDistance));
+        attenuation=1.-(1.-attenuation)*(1.-.46*pressure);
         outgoingLight*=1.-attenuation;
         #include <opaque_fragment>`)
   }
-  return (g,bridge)=>{
+  return (g,bridge,hideClaw=false)=>{
+    origin.value.copy(bridge.position)
     inverse.value.setFromMatrix4(bridge.matrix).transpose()
     offset.value=bridge.userData.offset
     outer.value=bridge.userData.outer
     for(let i=0;i<2;i++){
+      if(hideClaw){
+        tips[i].set(0,20,0)
+        patches[i].set(0,0,0,0)
+        continue
+      }
       const pad=g.pads[i],rubber=g.cushions?.[i]
       tips[i].copy(pad.translation())
-      if(rubber?.pressure)tips[i].addScaledVector(
-        spot.copy(rubber.spot).applyQuaternion(pad.rotation()),rubber.pressure*.67)
+      const rot=pad.rotation()
+      axes[i].set(1,0,0).applyQuaternion(rot)
+      if(rubber?.pressure){
+        spot.copy(rubber.spot).applyQuaternion(rot).add(tips[i])
+        patches[i].set(spot.x,spot.y,spot.z,Math.min(1,rubber.pressure))
+      }else patches[i].set(0,0,0,0)
     }
   }
 }
